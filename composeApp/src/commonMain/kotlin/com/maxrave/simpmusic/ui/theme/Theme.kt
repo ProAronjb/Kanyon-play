@@ -152,7 +152,7 @@ private fun ColorScheme.withNeutralLightSurfaces(): ColorScheme =
 @OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun AppTheme(
-    themeMode: String = DataStoreManager.THEME_MODE_DARK,
+    themeMode: String = DataStoreManager.THEME_MODE_AMOLED,
     themeColorSource: String = DataStoreManager.THEME_COLOR_DEFAULT,
     customThemeColor: Color? = null,
     liquidGlassEnabled: Boolean = true,
@@ -181,6 +181,12 @@ fun AppTheme(
         }
     // Light pins the neutrals to a neutral-grey ramp (the seed otherwise tints them warm/cream);
     // dark keeps the generated neutrals as they are.
+    val paletteStyle =
+        if (themeColorSource == DataStoreManager.THEME_COLOR_DEFAULT) {
+            PaletteStyle.Monochrome
+        } else {
+            PaletteStyle.TonalSpot
+        }
     val colorScheme =
         wallpaperScheme
             ?: rememberDynamicColorScheme(
@@ -188,7 +194,7 @@ fun AppTheme(
                 isDark = isDark,
                 // AMOLED theme: MaterialKolor pins background/surface to #000 and onBackground/onSurface to #FFF.
                 isAmoled = isAmoled,
-                style = PaletteStyle.TonalSpot,
+                style = paletteStyle,
                 modifyColorScheme = { cs -> if (isDark) cs else cs.withNeutralLightSurfaces() },
             )
     // Immersive screens stay dark even at light theme (see [ForceDarkContent]). Resolve their scheme
@@ -200,7 +206,7 @@ fun AppTheme(
             rememberDynamicColorScheme(
                 seedColor = seedColor,
                 isDark = true,
-                style = PaletteStyle.TonalSpot,
+                style = paletteStyle,
             )
         }
     SystemBarAppearanceEffect(isDark)

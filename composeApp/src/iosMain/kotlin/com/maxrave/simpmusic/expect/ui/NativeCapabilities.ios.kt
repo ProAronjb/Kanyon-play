@@ -8,7 +8,8 @@ import com.maxrave.data.player.IosCastHub
 import com.maxrave.simpmusic.expect.photoWritePermission
 import kotlinx.coroutines.launch
 
-actual fun isLyricsBlurSupported(): Boolean = true
+actual fun isLyricsBlurSupported(): Boolean =
+    com.maxrave.simpmusic.performance.DevicePerformanceManager.current.enableBlur
 actual fun isWallpaperDynamicColorSupported(): Boolean = false
 @Composable actual fun platformDynamicColorScheme(isDark: Boolean): ColorScheme? = null
 @Composable actual fun SystemBarAppearanceEffect(isDark: Boolean) {

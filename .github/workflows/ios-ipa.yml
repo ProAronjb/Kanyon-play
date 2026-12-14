@@ -15,6 +15,7 @@ on:
   push:
     branches:
       - 'dev'
+      - 'main'
     paths-ignore:
       - 'README.md'
       - 'fastlane/**'
@@ -23,7 +24,7 @@ on:
       - '.github/FUNDING.yml'
       - '.github/ISSUE_TEMPLATE/**'
   pull_request:
-    branches: [ dev ]
+    branches: [ dev, main ]
     paths-ignore:
       - 'README.md'
       - 'fastlane/**'
@@ -117,6 +118,7 @@ jobs:
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
             AD_HOC_CODE_SIGNING_ALLOWED=YES \
+            IPHONEOS_DEPLOYMENT_TARGET=15.0 \
             SKIP_KOTLIN_BUILD=YES
 
       - name: Package IPA
@@ -125,7 +127,7 @@ jobs:
           set -euo pipefail
           app=$(find build/ios/SimpMusic.xcarchive/Products/Applications -maxdepth 1 -name '*.app' -type d | head -n 1)
           test -n "$app" || { echo "No .app in the archive" >&2; exit 1; }
-          name="SimpMusic-${{ steps.versions.outputs.app }}-${GITHUB_SHA::7}-unsigned.ipa"
+          name="KanyonPlay-unsigned.ipa"
           rm -rf build/ios/Payload && mkdir -p build/ios/Payload dist
           cp -R "$app" build/ios/Payload/
           # Ad-hoc sign with an empty entitlements blob: still no team or certificate, but Feather's
@@ -148,6 +150,6 @@ jobs:
       - name: Upload IPA
         uses: actions/upload-artifact@v4
         with:
-          name: ios-ipa
-          path: dist/${{ steps.ipa.outputs.name }}
+          name: KanyonPlay-unsigned-ipa
+          path: dist/KanyonPlay-unsigned.ipa
           if-no-files-found: error

@@ -1,9 +1,10 @@
-name: Build release APK (FOSS)
+name: Build release APK
 on:
   workflow_dispatch:
   push:
     branches:
       - 'dev'
+      - 'main'
     paths-ignore:
       - 'README.md'
       - 'fastlane/**'
@@ -12,7 +13,7 @@ on:
       - '.github/FUNDING.yml'
       - '.github/ISSUE_TEMPLATE/**'
   pull_request:
-    branches: [ dev ]
+    branches: [ dev, main ]
     paths-ignore:
       - 'README.md'
       - 'fastlane/**'
@@ -75,7 +76,10 @@ jobs:
       # A pull request from a fork gets no secrets, so it only checks that the APK builds.
       - uses: kevin-david/zipalign-sign-android-release@v2
         id: sign_app
-        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        if: env.HAS_SIGNING_KEY == 'true'
+        env:
+          HAS_SIGNING_KEY: ${{ secrets.SIGNING_KEY != '' }}
+          BUILD_TOOLS_VERSION: ${{ env.BUILD_TOOL_VERSION }}
         with:
           releaseDirectory: androidApp/build/outputs/apk/release
           signingKeyBase64: ${{ secrets.SIGNING_KEY }}
@@ -83,15 +87,34 @@ jobs:
           keyStorePassword: ${{ secrets.KEY_STORE_PASSWORD }}
           keyPassword: ${{ secrets.KEY_PASSWORD }}
           zipAlign: true
-        env:
-            BUILD_TOOLS_VERSION: ${{ env.BUILD_TOOL_VERSION }}
+
+      - name: Prepare KanyonPlay-release.apk
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          signed_apk=$(find androidApp/build/outputs/apk/release -name '*-signed.apk' | head -n 1 || true)
+          if [ -n "$signed_apk" ]; then
+            cp "$signed_apk" dist/KanyonPlay-release.apk
+          else
+            raw_apk=$(find androidApp/build/outputs/apk/release -name '*.apk' | head -n 1)
+            test -n "$raw_apk" || { echo "No APK produced" >&2; exit 1; }
+            BUILD_TOOLS="/usr/local/lib/android/sdk/build-tools/${{ env.BUILD_TOOL_VERSION }}"
+            keytool -genkeypair -v -keystore /tmp/kanyon-ci.jks -alias kanyonplay \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass android -keypass android -dname "CN=Kanyon Six,O=Kanyon Play"
+            "$BUILD_TOOLS/zipalign" -f -p 4 "$raw_apk" /tmp/aligned.apk
+            "$BUILD_TOOLS/apksigner" sign --ks /tmp/kanyon-ci.jks \
+              --ks-key-alias kanyonplay --ks-pass pass:android --key-pass pass:android \
+              --out dist/KanyonPlay-release.apk /tmp/aligned.apk
+          fi
 
       - name: Upload APK
-        if: steps.sign_app.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
-          name: app
-          path: androidApp/build/outputs/apk/release/*-signed.apk
+          name: KanyonPlay-release-apk
+          path: dist/KanyonPlay-release.apk
+          if-no-files-found: error
 
   # SimpMusic for vivo (vivoAndroidApp, com.spotify.music), same Full build as above.
   build-vivo:

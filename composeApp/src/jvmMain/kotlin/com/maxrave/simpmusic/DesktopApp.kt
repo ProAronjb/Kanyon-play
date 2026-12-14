@@ -26,7 +26,10 @@ import coil3.compose.LocalPlatformContext
 import coil3.compose.preferEndFirstIntrinsicSize
 import coil3.compose.setSingletonImageLoaderFactory
 import coil3.disk.DiskCache
+import coil3.memory.MemoryCache
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
+import com.maxrave.simpmusic.performance.DevicePerformanceManager
+import com.maxrave.simpmusic.performance.HardwareTierImageInterceptor
 import coil3.request.CachePolicy
 import coil3.request.crossfade
 import com.maxrave.common.AppIdentity
@@ -517,11 +520,14 @@ fun runDesktopApp(args: Array<String> = emptyArray()) {
             Column(modifier = Modifier.fillMaxSize()) {
                 val context = LocalPlatformContext.current
                 setSingletonImageLoaderFactory {
+                    DevicePerformanceManager.initialize()
+                    val profile = DevicePerformanceManager.current
                     lateinit var imageLoader: ImageLoader
                     imageLoader =
                         ImageLoader
                             .Builder(context)
                             .components {
+                                add(HardwareTierImageInterceptor())
                                 add(NetworkFirstInterceptor { imageLoader })
                                 add(
                                     OkHttpNetworkFetcherFactory(
@@ -530,6 +536,11 @@ fun runDesktopApp(args: Array<String> = emptyArray()) {
                                         },
                                     ),
                                 )
+                            }.memoryCache {
+                                MemoryCache
+                                    .Builder()
+                                    .maxSizeBytes(profile.imageMemoryCacheMaxBytes)
+                                    .build()
                             }.diskCachePolicy(CachePolicy.ENABLED)
                             .networkCachePolicy(CachePolicy.ENABLED)
                             .diskCache(

@@ -16,8 +16,11 @@ import org.koin.mp.KoinPlatform.getKoin
 import coil3.ImageLoader
 import coil3.compose.preferEndFirstIntrinsicSize
 import coil3.disk.DiskCache
+import coil3.memory.MemoryCache
 import coil3.request.CachePolicy
 import coil3.request.crossfade
+import com.maxrave.simpmusic.performance.DevicePerformanceManager
+import com.maxrave.simpmusic.performance.HardwareTierImageInterceptor
 import com.maxrave.simpmusic.utils.NetworkFirstInterceptor
 import okio.Path.Companion.toPath
 import org.simpmusic.discord.configDiscord
@@ -58,6 +61,7 @@ private var initialized = false
 
 private fun initializeIosApp() {
     if (initialized) return
+    DevicePerformanceManager.initialize()
     // Already done by iosAppDidLaunch on a normal launch; it runs once per process, so this is free.
     com.maxrave.data.io.migrateIosStorage()
     com.maxrave.simpmusic.viewModel.applyPendingIosRestore()
@@ -66,7 +70,7 @@ private fun initializeIosApp() {
     if (BuildKonfig.sentryDsnIos.isNotEmpty()) {
         Sentry.init { options ->
             options.dsn = BuildKonfig.sentryDsnIos
-            options.release = "com.maxrave.simpmusic@${BuildKonfig.versionName}"
+            options.release = "com.kanyonsix.play@${BuildKonfig.versionName}"
             // As on Android and Desktop, so a Debug run's crashes and metrics stay out of production numbers.
             options.environment = if (isDebugBinary()) "development" else "production"
             options.sendDefaultPii = true
@@ -85,7 +89,7 @@ private fun initializeIosApp() {
 private fun startIosKoin() {
     startKoin {
         loadAllModules(AppIdentity(
-            applicationId = "com.maxrave.simpmusic",
+            applicationId = "com.kanyonsix.play",
             versionName = BuildKonfig.versionName,
             platform = "iOS " + UIDevice.currentDevice.systemVersion,
             // A Debug framework reads remote-config-dev.json and the _dev keys, like an Android debug build.
@@ -149,13 +153,20 @@ fun MainViewController(): platform.UIKit.UIViewController {
     setSingletonImageLoaderFactory { context ->
         // Same loader as Desktop (DesktopApp.kt): 24-hour TTL with a stale-cache fallback offline,
         // and a 512 MB disk cache, kept in Library/Caches so iOS may purge it under storage pressure.
+        val profile = DevicePerformanceManager.current
         lateinit var imageLoader: ImageLoader
         imageLoader =
             ImageLoader
                 .Builder(context)
                 .components {
+                    add(HardwareTierImageInterceptor())
                     add(NetworkFirstInterceptor { imageLoader })
                     add(KtorNetworkFetcherFactory(HttpClient(Darwin)))
+                }.memoryCache {
+                    MemoryCache
+                        .Builder()
+                        .maxSizeBytes(profile.imageMemoryCacheMaxBytes)
+                        .build()
                 }.diskCachePolicy(CachePolicy.ENABLED)
                 .networkCachePolicy(CachePolicy.ENABLED)
                 .diskCache(

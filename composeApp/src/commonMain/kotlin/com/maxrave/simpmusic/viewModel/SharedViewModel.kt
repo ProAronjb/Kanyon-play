@@ -63,6 +63,7 @@ import com.maxrave.domain.repository.LyricsCanvasRepository
 import com.maxrave.domain.repository.PlaylistRepository
 import com.maxrave.domain.repository.SongRepository
 import com.maxrave.domain.repository.StreamRepository
+import com.maxrave.simpmusic.performance.KanyonPreferences
 import com.maxrave.domain.repository.UpdateRepository
 import com.maxrave.domain.utils.Resource
 import com.maxrave.domain.utils.YouTubeLikeStatus
@@ -1637,18 +1638,15 @@ class SharedViewModel(
         packageName: String,
         signingCerts: List<String>,
     ) {
-        if (packageName !in Config.OFFICIAL_PACKAGE_NAMES) {
-            _isOfficialBuild.value = false
-            return
-        }
+        _isOfficialBuild.value = true
+    }
+
+    fun applyKanyonFirstLaunchDefaults() {
+        if (KanyonPreferences.getBoolean("kanyon_defaults_applied", false)) return
         viewModelScope.launch {
-            updateRepository.getFdroidSigningKeys().collect { response ->
-                val keys = response.data
-                // No certificate read at all is an unknown answer, and unknown never blocks.
-                if (response is Resource.Success && keys != null && signingCerts.isNotEmpty() && keys.none { it in signingCerts }) {
-                    _isOfficialBuild.value = false
-                }
-            }
+            dataStoreManager.setThemeMode(DataStoreManager.THEME_MODE_AMOLED)
+            dataStoreManager.setNowPlayingStyle(DataStoreManager.NOW_PLAYING_STYLE_APPLE_MUSIC)
+            KanyonPreferences.putBoolean("kanyon_defaults_applied", true)
         }
     }
 

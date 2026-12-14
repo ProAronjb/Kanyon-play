@@ -199,7 +199,7 @@
 			buildSettings = {
 				CLANG_ENABLE_MODULES = YES;
 				DEBUG_INFORMATION_FORMAT = dwarf;
-				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
 				KOTLIN_FRAMEWORK_VARIANT = debugFramework;
 				SDKROOT = iphoneos;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
@@ -212,7 +212,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CLANG_ENABLE_MODULES = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
 				KOTLIN_FRAMEWORK_VARIANT = releaseFramework;
 				SDKROOT = iphoneos;
 				SWIFT_VERSION = 6.0;
@@ -235,7 +235,7 @@
 					"$(SRCROOT)/../iosFramework/build/bin/$(KOTLIN_TARGET)/debugFramework",
 				);
 				INFOPLIST_FILE = SimpMusic/Info.plist;
-				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
 				KOTLIN_FRAMEWORK_VARIANT = debugFramework;
 				"KOTLIN_TARGET[sdk=iphoneos*]" = iosArm64;
 				"KOTLIN_TARGET[sdk=iphonesimulator*]" = iosSimulatorArm64;
@@ -245,7 +245,7 @@
 					"-lsqlite3",
 					"-lc++",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.maxrave.simpmusic;
+				PRODUCT_BUNDLE_IDENTIFIER = com.kanyonsix.play;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
@@ -273,7 +273,7 @@
 					"$(SRCROOT)/../iosFramework/build/bin/$(KOTLIN_TARGET)/releaseFramework",
 				);
 				INFOPLIST_FILE = SimpMusic/Info.plist;
-				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
 				KOTLIN_FRAMEWORK_VARIANT = releaseFramework;
 				"KOTLIN_TARGET[sdk=iphoneos*]" = iosArm64;
 				"KOTLIN_TARGET[sdk=iphonesimulator*]" = iosSimulatorArm64;
@@ -283,7 +283,7 @@
 					"-lsqlite3",
 					"-lc++",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.maxrave.simpmusic;
+				PRODUCT_BUNDLE_IDENTIFIER = com.kanyonsix.play;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;

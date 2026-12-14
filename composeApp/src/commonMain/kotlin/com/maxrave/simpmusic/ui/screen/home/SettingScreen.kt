@@ -180,6 +180,9 @@ import com.maxrave.simpmusic.viewModel.SettingAlertState
 import com.maxrave.simpmusic.viewModel.SettingBasicAlertState
 import com.maxrave.simpmusic.viewModel.SettingsViewModel
 import com.maxrave.simpmusic.viewModel.SharedViewModel
+import com.maxrave.simpmusic.performance.DevicePerformanceManager
+import com.maxrave.simpmusic.performance.HardwareTier
+import com.maxrave.simpmusic.performance.PerformanceOverride
 import com.mikepenz.aboutlibraries.entity.Library
 import com.mikepenz.aboutlibraries.ui.compose.ChipColors
 import com.mikepenz.aboutlibraries.ui.compose.LibraryDefaults
@@ -723,10 +726,11 @@ fun SettingScreen(
     val textSize by viewModel.textSize.collectAsStateWithLifecycle()
     val animatedLyricsBackground by viewModel.animatedLyricsBackground.collectAsStateWithLifecycle()
     val lyricsBackgroundPulse by viewModel.lyricsBackgroundPulse.collectAsStateWithLifecycle()
-    val themeMode by sharedViewModel.getThemeMode().collectAsStateWithLifecycle(DataStoreManager.THEME_MODE_DARK)
+    val themeMode by sharedViewModel.getThemeMode().collectAsStateWithLifecycle(DataStoreManager.THEME_MODE_AMOLED)
+    val performanceProfile by DevicePerformanceManager.profile.collectAsStateWithLifecycle()
     val themeColorSource by sharedViewModel.getThemeColorSource().collectAsStateWithLifecycle(DataStoreManager.THEME_COLOR_DEFAULT)
     val customThemeColorHex by sharedViewModel.getCustomThemeColor().collectAsStateWithLifecycle(DataStoreManager.DEFAULT_THEME_COLOR_HEX)
-    val nowPlayingStyle by sharedViewModel.getNowPlayingStyle().collectAsStateWithLifecycle(DataStoreManager.NOW_PLAYING_STYLE_SPOTIFY)
+    val nowPlayingStyle by sharedViewModel.getNowPlayingStyle().collectAsStateWithLifecycle(DataStoreManager.NOW_PLAYING_STYLE_APPLE_MUSIC)
     val lyricsStyle by sharedViewModel.getLyricsStyle().collectAsStateWithLifecycle(DataStoreManager.LYRICS_STYLE_CLASSIC)
     val romanizationStored by sharedViewModel.getRomanizationLanguages().collectAsStateWithLifecycle("")
     val japaneseDictionaryState by viewModel.japaneseDictionaryState.collectAsStateWithLifecycle()
@@ -940,6 +944,44 @@ fun SettingScreen(
                                                 val selected = state.selectOne?.getSelected()
                                                 themeModeLabels.firstOrNull { it.second == selected }?.first?.let {
                                                     sharedViewModel.setThemeMode(it)
+                                                }
+                                            },
+                                        dismiss = runBlocking { getString(Res.string.cancel) },
+                                    ),
+                                )
+                            },
+                        )
+                        val detectedTierLabel =
+                            if (performanceProfile.detectedTier == HardwareTier.LOW_TIER) {
+                                "Low-End"
+                            } else {
+                                "High Quality"
+                            }
+                        val ramGbText =
+                            ((performanceProfile.hardwareInfo.totalRamGb * 10.0).toInt() / 10.0).toString()
+                        val performanceSubtitle =
+                            if (performanceProfile.overrideMode == PerformanceOverride.AUTO) {
+                                "Auto ($detectedTierLabel · $ramGbText GB RAM)"
+                            } else {
+                                performanceProfile.overrideMode.label
+                            }
+                        SettingItem(
+                            title = "Performance Profile",
+                            subtitle = performanceSubtitle,
+                            onClick = {
+                                val options = PerformanceOverride.entries
+                                viewModel.setAlertData(
+                                    SettingAlertState(
+                                        title = "Performance Profile",
+                                        selectOne =
+                                            SettingAlertState.SelectData(
+                                                listSelect = options.map { (it == performanceProfile.overrideMode) to it.label },
+                                            ),
+                                        confirm =
+                                            runBlocking { getString(Res.string.change) } to { state ->
+                                                val selected = state.selectOne?.getSelected()
+                                                options.firstOrNull { it.label == selected }?.let {
+                                                    DevicePerformanceManager.setOverride(it)
                                                 }
                                             },
                                         dismiss = runBlocking { getString(Res.string.cancel) },
@@ -3197,7 +3239,7 @@ fun SettingScreen(
                             if (updateChannel == DataStoreManager.FDROID) {
                                 "F-Droid"
                             } else {
-                                "SimpMusic GitHub Release"
+                                "Kanyon Play GitHub Release"
                             },
                         onClick = {
                             viewModel.setAlertData(
@@ -3208,7 +3250,7 @@ fun SettingScreen(
                                             listSelect =
                                                 listOf(
                                                     (updateChannel == DataStoreManager.FDROID) to "F-Droid",
-                                                    (updateChannel == DataStoreManager.GITHUB) to "SimpMusic GitHub Release",
+                                                    (updateChannel == DataStoreManager.GITHUB) to "Kanyon Play GitHub Release",
                                                 ),
                                         ),
                                     confirm =
@@ -3216,7 +3258,7 @@ fun SettingScreen(
                                             viewModel.setUpdateChannel(
                                                 when (state.selectOne?.getSelected()) {
                                                     "F-Droid" -> DataStoreManager.FDROID
-                                                    "SimpMusic GitHub Release" -> DataStoreManager.GITHUB
+                                                    "Kanyon Play GitHub Release" -> DataStoreManager.GITHUB
                                                     else -> DataStoreManager.GITHUB
                                                 },
                                             )

@@ -76,6 +76,8 @@ import com.maxrave.simpmusic.expect.ui.layerBackdrop
 import com.maxrave.simpmusic.expect.ui.LocalAppBackdrop
 import com.maxrave.simpmusic.expect.ui.rememberBackdrop
 import com.maxrave.simpmusic.extension.copy
+import com.maxrave.simpmusic.performance.DevicePerformanceManager
+import com.maxrave.simpmusic.performance.LocalPerformanceProfile
 import com.maxrave.simpmusic.ui.component.AppBottomNavigationBar
 import com.maxrave.simpmusic.ui.component.AppNavigationRail
 import com.maxrave.simpmusic.ui.component.DesktopSidebar
@@ -193,7 +195,11 @@ fun App(
     val isYouTubeLoggedIn by viewModel.getYouTubeLoggedIn().collectAsStateWithLifecycle(DataStoreManager.FALSE)
     val showMixForYouTab = isYouTubeLoggedIn == TRUE
 
-    val themeMode by viewModel.getThemeMode().collectAsStateWithLifecycle(DataStoreManager.THEME_MODE_DARK)
+    val performanceProfile by DevicePerformanceManager.profile.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) {
+        viewModel.applyKanyonFirstLaunchDefaults()
+    }
+    val themeMode by viewModel.getThemeMode().collectAsStateWithLifecycle(DataStoreManager.THEME_MODE_AMOLED)
     val themeColorSource by viewModel.getThemeColorSource().collectAsStateWithLifecycle(DataStoreManager.THEME_COLOR_DEFAULT)
     val customThemeColorHex by viewModel.getCustomThemeColor().collectAsStateWithLifecycle(DataStoreManager.DEFAULT_THEME_COLOR_HEX)
     val isOfficialBuild by viewModel.isOfficialBuild.collectAsStateWithLifecycle()
@@ -558,12 +564,13 @@ fun App(
     val isTablet = windowSize.isWidthAtLeastBreakpoint(WIDTH_DP_MEDIUM_LOWER_BOUND)
     val isTabletLandscape = isTablet && currentOrientation() == Orientation.LANDSCAPE
 
+    CompositionLocalProvider(LocalPerformanceProfile provides performanceProfile) {
     AppTheme(
         themeMode = themeMode,
         themeColorSource = themeColorSource,
         customThemeColor = parseThemeColorHex(customThemeColorHex),
         // The setting governs Desktop too, the same as Android: off, every glass surface draws flat.
-        liquidGlassEnabled = isLiquidGlassEnabled == TRUE,
+        liquidGlassEnabled = (isLiquidGlassEnabled == TRUE) && performanceProfile.enableBlur,
         titleMarquee = titleMarquee,
         systemFont = systemFont,
         textSize = textSize,
@@ -650,7 +657,7 @@ fun App(
                                     isScrolledToTop = isScrolledToTop,
                                     showAnalyticsTab = showAnalyticsTab,
                                     showMixForYouTab = showMixForYouTab,
-                                    liquidGlass = isLiquidGlassEnabled == TRUE,
+                                    liquidGlass = (isLiquidGlassEnabled == TRUE) && performanceProfile.enableBlur,
                                 ) { klass ->
                                     viewModel.reloadDestination(klass)
                                 }
@@ -1184,5 +1191,6 @@ fun App(
                 }
             },
         )
+    }
     }
 }

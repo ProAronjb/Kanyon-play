@@ -24,6 +24,7 @@ import com.maxrave.simpmusic.extension.angledGradientBackground
 import com.maxrave.simpmusic.extension.artworkScrimBrush
 import com.maxrave.simpmusic.extension.rgbFactor
 import com.maxrave.simpmusic.getPlatform
+import com.maxrave.simpmusic.performance.LocalPerformanceProfile
 import com.maxrave.simpmusic.ui.theme.desktopPanelDark
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.cio.CIO
@@ -66,6 +67,16 @@ fun AmbientThemeGlow(
         } else {
             backgroundColor
         }
+    val performanceProfile = LocalPerformanceProfile.current
+    if (!performanceProfile.enableDynamicAmbientGlow) {
+        Box(
+            modifier
+                .fillMaxWidth()
+                .height(AmbientGlowHeight)
+                .background(pageBackground),
+        )
+        return
+    }
     // Animated so a track change breathes to the new tone instead of snapping — Home's 500ms.
     val glow by animateColorAsState(
         targetValue =
@@ -106,6 +117,8 @@ fun AmbientThemeGlow(
  */
 @Composable
 fun rememberNowPlayingGlowTint(thumbnailUrl: String?): Color? {
+    val performanceProfile = LocalPerformanceProfile.current
+    if (!performanceProfile.enableDynamicAmbientGlow || thumbnailUrl == null) return null
     val networkLoader = rememberNetworkLoader(HttpClient(CIO))
     val dominantColorState =
         rememberDominantColorState(

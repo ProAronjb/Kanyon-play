@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
@@ -28,7 +29,10 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -108,14 +112,14 @@ fun CreditScreen(
             fontSize = scaledSp(13),
         )
 
-        // Developer - clickable, opens dev blog
+        // Developer - Kanyon Six
         Text(
-            text = stringResource(Res.string.maxrave_dev),
+            text = "by Kanyon Six",
             style = typo().bodyMedium,
             textDecoration = TextDecoration.Underline,
             modifier =
                 Modifier.clickable {
-                    openUrl("https://maxrave.dev")
+                    openUrl("https://github.com/ProAronjb/Kanyon-play")
                 },
         )
 
@@ -134,45 +138,13 @@ fun CreditScreen(
 
         Spacer(modifier = Modifier.height(10.dp))
 
+        var showOpenSourceLicenses by remember { mutableStateOf(false) }
+
         CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
-            // Website button
-            TextButton(
-                onClick = {
-                    openUrl("https://simpmusic.org")
-                },
-                modifier =
-                    Modifier
-                        .align(Alignment.Start)
-                        .padding(horizontal = 25.dp)
-                        .defaultMinSize(minHeight = 1.dp, minWidth = 1.dp),
-            ) {
-                Text(text = stringResource(Res.string.website))
-            }
-
-            // Developer blog button
-            TextButton(
-                onClick = {
-                    openUrl("https://www.simpmusic.org/blogs")
-                },
-                modifier =
-                    Modifier
-                        .align(Alignment.Start)
-                        .padding(horizontal = 25.dp)
-                        .defaultMinSize(minHeight = 1.dp, minWidth = 1.dp),
-            ) {
-                Column {
-                    Text(text = stringResource(Res.string.developer_blog))
-                    Text(
-                        text = stringResource(Res.string.developer_blog_tagline),
-                        style = typo().bodySmall,
-                    )
-                }
-            }
-
             // GitHub button
             TextButton(
                 onClick = {
-                    openUrl("https://github.com/maxrave-dev/SimpMusic")
+                    openUrl("https://github.com/ProAronjb/Kanyon-play")
                 },
                 modifier =
                     Modifier
@@ -186,7 +158,7 @@ fun CreditScreen(
             // Issue tracker button
             TextButton(
                 onClick = {
-                    openUrl("https://github.com/maxrave-dev/SimpMusic/issues")
+                    openUrl("https://github.com/ProAronjb/Kanyon-play/issues")
                 },
                 modifier =
                     Modifier
@@ -197,19 +169,42 @@ fun CreditScreen(
                 Text(text = stringResource(Res.string.issue_tracker))
             }
 
-            // Buy me a coffee button
+            // Open Source Licenses button (GPL-3.0 notice & upstream attribution)
             TextButton(
-                onClick = {
-                    openUrl("https://github.com/sponsors/maxrave-dev")
-                },
+                onClick = { showOpenSourceLicenses = true },
                 modifier =
                     Modifier
                         .align(Alignment.Start)
                         .padding(horizontal = 25.dp)
                         .defaultMinSize(minHeight = 1.dp, minWidth = 1.dp),
             ) {
-                Text(text = stringResource(Res.string.buy_me_a_coffee))
+                Text(text = "Open Source Licenses (GPL-3.0)")
             }
+        }
+
+        if (showOpenSourceLicenses) {
+            AlertDialog(
+                onDismissRequest = { showOpenSourceLicenses = false },
+                title = { Text(text = "Open Source Licenses") },
+                text = {
+                    Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                        Text(
+                            text =
+                                "Kanyon Play by Kanyon Six is free and open-source software licensed under the GNU General Public License v3.0 (GPL-3.0).\n\n" +
+                                    "Upstream Attribution:\n" +
+                                    "Based on SimpMusic by Tuan Minh Nguyen Duc (maxrave-dev), licensed under GPL-3.0.\n" +
+                                    "Original source: https://github.com/maxrave-dev/SimpMusic\n\n" +
+                                    "This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.",
+                            style = typo().bodyMedium,
+                        )
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { showOpenSourceLicenses = false }) {
+                        Text(text = "Close")
+                    }
+                },
+            )
         }
 
         Spacer(modifier = Modifier.height(10.dp))

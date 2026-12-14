@@ -14,6 +14,7 @@ import coil3.SingletonImageLoader
 import coil3.annotation.ExperimentalCoilApi
 import coil3.compose.preferEndFirstIntrinsicSize
 import coil3.disk.DiskCache
+import coil3.memory.MemoryCache
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.CachePolicy
 import coil3.request.crossfade
@@ -23,6 +24,9 @@ import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.repository.LibrarySyncPhoneRepository
 import com.maxrave.logger.Logger
 import com.maxrave.simpmusic.di.viewModelModule
+import com.maxrave.simpmusic.performance.DevicePerformanceManager
+import com.maxrave.simpmusic.performance.HardwareTierImageInterceptor
+import com.maxrave.simpmusic.performance.kanyonAndroidAppContext
 import com.maxrave.simpmusic.service.backup.AutoBackupScheduler
 import com.maxrave.simpmusic.service.sync.LibrarySyncScheduler
 import com.maxrave.simpmusic.utils.NetworkFirstInterceptor
@@ -58,6 +62,8 @@ class SimpMusicApplication :
 
     override fun onCreate() {
         super.onCreate()
+        kanyonAndroidAppContext = this
+        DevicePerformanceManager.initialize()
         // First, so the rest of startup reaches the App log too (Settings → Developer option).
         Logger.enableFileLogging(File(filesDir, "logs").path)
         configCrashlytics(this, BuildKonfig.sentryDsn, isDevBuild = BuildConfig.DEBUG)
@@ -130,11 +136,13 @@ class SimpMusicApplication :
 
     @OptIn(ExperimentalCoilApi::class)
     override fun newImageLoader(context: PlatformContext): ImageLoader {
+        val profile = DevicePerformanceManager.current
         lateinit var imageLoader: ImageLoader
         imageLoader =
             ImageLoader
                 .Builder(context)
                 .components {
+                    add(HardwareTierImageInterceptor())
                     add(NetworkFirstInterceptor { imageLoader })
                     add(
                         OkHttpNetworkFetcherFactory(
@@ -143,6 +151,11 @@ class SimpMusicApplication :
                             },
                         ),
                     )
+                }.memoryCache {
+                    MemoryCache
+                        .Builder()
+                        .maxSizeBytes(profile.imageMemoryCacheMaxBytes)
+                        .build()
                 }.diskCachePolicy(CachePolicy.ENABLED)
                 .networkCachePolicy(CachePolicy.ENABLED)
                 .diskCache(

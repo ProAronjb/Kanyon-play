@@ -50,6 +50,7 @@ import com.kyant.backdrop.effects.vibrancy
 import com.kyant.backdrop.highlight.Highlight
 import com.kyant.backdrop.shadow.InnerShadow
 import com.maxrave.simpmusic.expect.ui.PlatformBackdrop
+import com.maxrave.simpmusic.performance.LocalPerformanceProfile
 import com.maxrave.simpmusic.ui.theme.LocalIsDarkTheme
 import com.maxrave.simpmusic.ui.theme.LocalLiquidGlassEnabled
 import kotlinx.coroutines.CoroutineScope
@@ -89,10 +90,17 @@ fun Modifier.liquidGlass(
     // sites across Album/Playlist/Artist/LocalPlaylist/Analytics ever read the setting themselves:
     // the flag used to reach only the nav bar and the MiniPlayer, which branch before composing
     // glass at all. Desktop never takes this path — AppTheme provides true there unconditionally.
-    if (!LocalLiquidGlassEnabled.current) {
+    val performanceProfile = LocalPerformanceProfile.current
+    if (!LocalLiquidGlassEnabled.current || !performanceProfile.enableBlur) {
+        val fallbackColor =
+            if (!performanceProfile.enableBlur) {
+                performanceProfile.lowTierTranslucentSurface
+            } else {
+                MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.8f)
+            }
         return this
             .clip(shape)
-            .background(MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.8f))
+            .background(fallbackColor)
     }
     val isDark = LocalIsDarkTheme.current
     val interaction = rememberGlassInteraction()
