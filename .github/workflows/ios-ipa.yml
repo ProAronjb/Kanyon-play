@@ -40,7 +40,6 @@ jobs:
   build-ipa:
     name: Build unsigned IPA
     runs-on: xcode-27
-    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v6
         with:
