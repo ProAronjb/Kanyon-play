@@ -1,17 +1,6 @@
 name: Build APK for Release (Full & FOSS) && Desktop app && iOS IPA release
 
-on:
-  workflow_dispatch:
-  push:
-    branches:
-      - 'main'
-    paths-ignore:
-      - 'README.md'
-      - 'fastlane/**'
-      - 'assets/**'
-      - '.github/**/*.md'
-      - '.github/FUNDING.yml'
-      - '.github/ISSUE_TEMPLATE/**'
+on: workflow_dispatch
 
 permissions:
   contents: write

@@ -29,9 +29,7 @@
 # only ever reads PR metadata and calls the API. Keep it that way.
 name: PR triage
 
-on:
-  pull_request_target:
-    types: [opened]
+on: workflow_dispatch
 
 permissions:
   pull-requests: write

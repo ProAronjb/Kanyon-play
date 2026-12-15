@@ -15,23 +15,16 @@ on:
   push:
     branches:
       - 'dev'
-      - 'main'
-    paths-ignore:
-      - 'README.md'
-      - 'fastlane/**'
-      - 'assets/**'
-      - '.github/**/*.md'
-      - '.github/FUNDING.yml'
-      - '.github/ISSUE_TEMPLATE/**'
-  pull_request:
-    branches: [ dev, main ]
-    paths-ignore:
-      - 'README.md'
-      - 'fastlane/**'
-      - 'assets/**'
-      - '.github/**/*.md'
-      - '.github/FUNDING.yml'
-      - '.github/ISSUE_TEMPLATE/**'
+    paths:
+      - 'iosApp/**'
+      - 'iosFramework/**'
+      - 'composeApp/**'
+      - 'core/**'
+      - 'gradle/**'
+      - '*.gradle.kts'
+      - 'gradle.properties'
+      - 'scripts/build-ios-framework.py'
+      - '.github/workflows/ios-ipa.yml'
 
 permissions:
   contents: read
@@ -39,7 +32,7 @@ permissions:
 jobs:
   build-ipa:
     name: Build unsigned IPA
-    runs-on: macos-15
+    runs-on: macos-13
     steps:
       - uses: actions/checkout@v6
         with:
