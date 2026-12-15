@@ -239,6 +239,7 @@
 				KOTLIN_FRAMEWORK_VARIANT = debugFramework;
 				"KOTLIN_TARGET[sdk=iphoneos*]" = iosArm64;
 				"KOTLIN_TARGET[sdk=iphonesimulator*]" = iosSimulatorArm64;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
 				OTHER_LDFLAGS = (
 					"$(inherited)",
 					"-ObjC",
@@ -277,6 +278,7 @@
 				KOTLIN_FRAMEWORK_VARIANT = releaseFramework;
 				"KOTLIN_TARGET[sdk=iphoneos*]" = iosArm64;
 				"KOTLIN_TARGET[sdk=iphonesimulator*]" = iosSimulatorArm64;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
 				OTHER_LDFLAGS = (
 					"$(inherited)",
 					"-ObjC",

@@ -61,27 +61,29 @@ private var initialized = false
 
 private fun initializeIosApp() {
     if (initialized) return
-    DevicePerformanceManager.initialize()
+    runCatching { DevicePerformanceManager.initialize() }
     // Already done by iosAppDidLaunch on a normal launch; it runs once per process, so this is free.
-    com.maxrave.data.io.migrateIosStorage()
-    com.maxrave.simpmusic.viewModel.applyPendingIosRestore()
-    Logger.enableFileLogging(fileDir() + "/logs")
+    runCatching { com.maxrave.data.io.migrateIosStorage() }
+    runCatching { com.maxrave.simpmusic.viewModel.applyPendingIosRestore() }
+    runCatching { Logger.enableFileLogging(fileDir() + "/logs") }
     // Crash reporting with iOS's own DSN, empty (off) when local.properties has none.
     if (BuildKonfig.sentryDsnIos.isNotEmpty()) {
-        Sentry.init { options ->
-            options.dsn = BuildKonfig.sentryDsnIos
-            options.release = "com.kanyonsix.play@${BuildKonfig.versionName}"
-            // As on Android and Desktop, so a Debug run's crashes and metrics stay out of production numbers.
-            options.environment = if (isDebugBinary()) "development" else "production"
-            options.sendDefaultPii = true
-            // sentry-cocoa reports every 5xx NSURLSession response as an error; Android reports none.
-            options.enableCaptureFailedRequests = false
+        runCatching {
+            Sentry.init { options ->
+                options.dsn = BuildKonfig.sentryDsnIos
+                options.release = "com.kanyonsix.play@${BuildKonfig.versionName}"
+                // As on Android and Desktop, so a Debug run's crashes and metrics stay out of production numbers.
+                options.environment = if (isDebugBinary()) "development" else "production"
+                options.sendDefaultPii = true
+                // sentry-cocoa reports every 5xx NSURLSession response as an error; Android reports none.
+                options.enableCaptureFailedRequests = false
+            }
+            sentryBridge?.appOpen()
         }
-        sentryBridge?.appOpen()
     }
     // Before startKoin, as on Android (SimpMusicApplication): the repositories read these once.
-    configLastfm(BuildKonfig.lastfmApiKey, BuildKonfig.lastfmSecret)
-    configDiscord(BuildKonfig.discordClientId)
+    runCatching { configLastfm(BuildKonfig.lastfmApiKey, BuildKonfig.lastfmSecret) }
+    runCatching { configDiscord(BuildKonfig.discordClientId) }
     startIosKoin()
     initialized = true
 }

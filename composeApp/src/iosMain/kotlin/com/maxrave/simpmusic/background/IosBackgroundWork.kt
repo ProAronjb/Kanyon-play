@@ -92,23 +92,14 @@ object IosBackgroundWork {
     private const val LIBRARY_SYNC_GAP_MS = 5L * 60 * 1000
     private val notificationDelegate = NotificationDelegate()
 
-    /** From the Swift App's init: BGTaskScheduler only accepts registrations before launch ends. */
+    /** From the Swift App's init: safe setup without BGTaskScheduler (for Sideloadly compatibility). */
     fun register() {
-        BGTaskScheduler.sharedScheduler.registerForTaskWithIdentifier(REFRESH_TASK, usingQueue = null) { task ->
-            val refresh = task as? BGAppRefreshTask ?: return@registerForTaskWithIdentifier
-            scheduleRefresh()
-            val job =
-                scope.launch {
-                    syncLibrary()
-                    runDue()
-                }
-            refresh.expirationHandler = { job.cancel() }
-            job.invokeOnCompletion { refresh.setTaskCompletedWithSuccess(it == null) }
+        runCatching {
+            UNUserNotificationCenter.currentNotificationCenter().delegate = notificationDelegate
+            // Starts the path monitor now: its first answer arrives later on the main queue, so a monitor
+            // started by the first foreground's Smart downloads check would still read "not on Wi-Fi".
+            isOnUnmeteredNetwork()
         }
-        UNUserNotificationCenter.currentNotificationCenter().delegate = notificationDelegate
-        // Starts the path monitor now: its first answer arrives later on the main queue, so a monitor
-        // started by the first foreground's Smart downloads check would still read "not on Wi-Fi".
-        isOnUnmeteredNetwork()
     }
 
     /** Every return to the foreground: Smart downloads (as MainActivity.onStart) and whatever is due. */
@@ -128,9 +119,8 @@ object IosBackgroundWork {
     }
 
     private fun scheduleRefresh() {
-        val request = BGAppRefreshTaskRequest(identifier = REFRESH_TASK)
-        request.earliestBeginDate = NSDate().dateByAddingTimeInterval(60.0 * 60)
-        BGTaskScheduler.sharedScheduler.submitTaskRequest(request, null)
+        // Background refresh scheduling intentionally disabled when BGTaskSchedulerPermittedIdentifiers
+        // is omitted for free Apple ID / Sideloadly compatibility; checks run in onForeground().
     }
 
     private suspend fun runDue() {

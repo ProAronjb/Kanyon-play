@@ -134,6 +134,17 @@ jobs:
           # "Merge Entitlements" only expands the profile's TEAM.* to TEAM.<bundle id> when the binary
           # already carries entitlements; without them, installing over an Xcode build is rejected.
           signed="build/ios/Payload/$(basename "$app")"
+          mkdir -p "$signed/Frameworks"
+          for fw in iosFramework/build/bin/iosArm64/releaseFramework/*.framework; do
+            [ -d "$fw" ] || continue
+            fw_name="$(basename "$fw")"
+            fw_bin="$fw/${fw_name%.framework}"
+            if [ -f "$fw_bin" ] && file "$fw_bin" | grep -q "dynamically linked shared library"; then
+              if [ ! -d "$signed/Frameworks/$fw_name" ]; then
+                cp -R "$fw" "$signed/Frameworks/"
+              fi
+            fi
+          done
           printf '%s\n' '<?xml version="1.0" encoding="UTF-8"?>' \
             '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">' \
             '<plist version="1.0"><dict/></plist>' > build/ios/empty.entitlements

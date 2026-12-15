@@ -17,8 +17,8 @@ import kotlin.native.ObjCName
  * download session can touch the app's files before the UI exists.
  */
 fun iosAppDidLaunch() {
-    migrateIosStorage()
-    IosBackgroundWork.register()
+    runCatching { migrateIosStorage() }
+    runCatching { IosBackgroundWork.register() }
 }
 
 /** Every time the scene becomes active, as Android's MainActivity.onStart. */
