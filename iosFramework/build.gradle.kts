@@ -11,7 +11,11 @@ kotlin {
         iosTarget.binaries.framework {
             baseName = "ComposeApp"
             isStatic = true
-            freeCompilerArgs += "-Xbinary=bundleId=com.kanyonsix.play"
+            freeCompilerArgs += listOf(
+                "-Xbinary=bundleId=com.kanyonsix.play",
+                "-linker-option", "-weak_framework",
+                "-linker-option", "AVRouting",
+            )
         }
     }
 
