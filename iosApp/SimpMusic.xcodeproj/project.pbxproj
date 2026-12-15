@@ -250,6 +250,8 @@
 					"-lsqlite3",
 					"-lc++",
 					"-Wl,-weak_framework,AVRouting",
+					"-Wl,-weak_framework,Network",
+					"-Wl,-weak_framework,DeviceDiscoveryExtension",
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.kanyonsix.play;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -290,6 +292,8 @@
 					"-lsqlite3",
 					"-lc++",
 					"-Wl,-weak_framework,AVRouting",
+					"-Wl,-weak_framework,Network",
+					"-Wl,-weak_framework,DeviceDiscoveryExtension",
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.kanyonsix.play;
 				PRODUCT_NAME = "$(TARGET_NAME)";

@@ -15,6 +15,10 @@ kotlin {
                 "-Xbinary=bundleId=com.kanyonsix.play",
                 "-linker-option", "-weak_framework",
                 "-linker-option", "AVRouting",
+                "-linker-option", "-weak_framework",
+                "-linker-option", "Network",
+                "-linker-option", "-weak_framework",
+                "-linker-option", "DeviceDiscoveryExtension",
             )
         }
     }
