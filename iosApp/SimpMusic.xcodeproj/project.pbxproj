@@ -13,7 +13,6 @@
 		000000000000000000000019 /* Sentry in Frameworks */ = {isa = PBXBuildFile; productRef = 000000000000000000000018 /* Sentry */; };
 		000000000000000000000032 /* CastBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000033 /* CastBridge.swift */; };
 		000000000000000000000038 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000039 /* ContentView.swift */; };
-		000000000000000000000034 /* GoogleCastStatic in Frameworks */ = {isa = PBXBuildFile; productRef = 000000000000000000000035 /* GoogleCastStatic */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -32,7 +31,6 @@
 			files = (
 				00000000000000000000000A /* ComposeApp.framework in Frameworks */,
 				000000000000000000000019 /* Sentry in Frameworks */,
-				000000000000000000000034 /* GoogleCastStatic in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -88,7 +86,6 @@
 			name = SimpMusic;
 			packageProductDependencies = (
 				000000000000000000000018 /* Sentry */,
-				000000000000000000000035 /* GoogleCastStatic */,
 			);
 			productName = SimpMusic;
 			productReference = 000000000000000000000006 /* SimpMusic.app */;
@@ -113,7 +110,6 @@
 			mainGroup = 000000000000000000000002;
 			packageReferences = (
 				00000000000000000000001A /* XCRemoteSwiftPackageReference "sentry-cocoa" */,
-				000000000000000000000036 /* XCRemoteSwiftPackageReference "google-cast-ios-sdk" */,
 			);
 			productRefGroup = 000000000000000000000004 /* Products */;
 			projectDirPath = "";
@@ -338,14 +334,6 @@
 				version = 9.35.0;
 			};
 		};
-		000000000000000000000036 /* XCRemoteSwiftPackageReference "google-cast-ios-sdk" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/googlecast/google-cast-ios-sdk";
-			requirement = {
-				kind = exactVersion;
-				version = 4.8.6;
-			};
-		};
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
@@ -353,11 +341,6 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 00000000000000000000001A /* XCRemoteSwiftPackageReference "sentry-cocoa" */;
 			productName = Sentry;
-		};
-		000000000000000000000035 /* GoogleCastStatic */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = 000000000000000000000036 /* XCRemoteSwiftPackageReference "google-cast-ios-sdk" */;
-			productName = GoogleCastStatic;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

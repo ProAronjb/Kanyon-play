@@ -147,26 +147,19 @@ jobs:
           codesign --force --sign - --timestamp=none --entitlements build/ios/empty.entitlements "$signed"
           codesign --verify --deep --strict "$signed"
           echo "=== Verifying dynamic library linkage (otool -L) ==="
-          otool -L "$signed/SimpMusic"
-          for fw_check in AVRouting.framework Network.framework DeviceDiscoveryExtension.framework; do
-            if otool -L "$signed/SimpMusic" | grep "$fw_check" | grep -v "weak"; then
-              echo "ERROR: $fw_check is strongly linked in $signed/SimpMusic!" >&2
-              exit 1
-            fi
-          done
+          check_weak_links() {
+            local bin="$1"
+            otool -L "$bin"
+            otool -L "$bin" | awk -v bin="$bin" '/^[[:space:]]*\/System\/Library\/Frameworks\/(AVRouting|Network|DeviceDiscoveryExtension)\.framework\// && !/weak/ { print "ERROR: Strong iOS 16+ framework link in " bin ": " $0 > "/dev/stderr"; bad=1 } END { exit (bad ? 1 : 0) }'
+          }
+          check_weak_links "$signed/SimpMusic"
           echo "=== Checking _nw_endpoint_get_signature binding (nm -u) ==="
-          nm -u "$signed/SimpMusic" | grep nw_endpoint_get_signature || true
+          (nm -u "$signed/SimpMusic" | grep nw_endpoint_get_signature) || true
           for fw in "$signed"/Frameworks/*.framework; do
             [ -d "$fw" ] || continue
             fw_bin="$fw/$(basename "$fw" .framework)"
             if [ -f "$fw_bin" ]; then
-              otool -L "$fw_bin"
-              for fw_check in AVRouting.framework Network.framework DeviceDiscoveryExtension.framework; do
-                if otool -L "$fw_bin" | grep "$fw_check" | grep -v "weak"; then
-                  echo "ERROR: $fw_check is strongly linked in $fw_bin!" >&2
-                  exit 1
-                fi
-              done
+              check_weak_links "$fw_bin"
             fi
           done
           (cd build/ios && zip -qry "../../dist/$name" Payload)
