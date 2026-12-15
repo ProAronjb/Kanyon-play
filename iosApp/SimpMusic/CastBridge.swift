@@ -10,6 +10,11 @@ final class GoogleCastBridge: NSObject, CastBridge, GCKDiscoveryManagerListener,
 
     /// From the app delegate's didFinishLaunching: GoogleCast must be set up before anything uses it.
     static func setUp() {
+        // Skip GoogleCast auto-init on iOS 15 to prevent NSInvalidArgumentException / local-network
+        // entitlement aborts on sideloaded builds; require explicit NSBonjourServices entry on iOS 16+.
+        guard #available(iOS 16.0, *) else { return }
+        let bonjour = Bundle.main.object(forInfoDictionaryKey: "NSBonjourServices") as? [String] ?? []
+        guard bonjour.contains("_googlecast._tcp") else { return }
         let criteria = GCKDiscoveryCriteria(applicationID: kGCKDefaultMediaReceiverApplicationID)
         let options = GCKCastOptions(discoveryCriteria: criteria)
         options.physicalVolumeButtonsWillControlDeviceVolume = true

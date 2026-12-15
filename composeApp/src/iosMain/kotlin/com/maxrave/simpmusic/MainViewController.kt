@@ -66,21 +66,7 @@ private fun initializeIosApp() {
     runCatching { com.maxrave.data.io.migrateIosStorage() }
     runCatching { com.maxrave.simpmusic.viewModel.applyPendingIosRestore() }
     runCatching { Logger.enableFileLogging(fileDir() + "/logs") }
-    // Crash reporting with iOS's own DSN, empty (off) when local.properties has none.
-    if (BuildKonfig.sentryDsnIos.isNotEmpty()) {
-        runCatching {
-            Sentry.init { options ->
-                options.dsn = BuildKonfig.sentryDsnIos
-                options.release = "com.kanyonsix.play@${BuildKonfig.versionName}"
-                // As on Android and Desktop, so a Debug run's crashes and metrics stay out of production numbers.
-                options.environment = if (isDebugBinary()) "development" else "production"
-                options.sendDefaultPii = true
-                // sentry-cocoa reports every 5xx NSURLSession response as an error; Android reports none.
-                options.enableCaptureFailedRequests = false
-            }
-            sentryBridge?.appOpen()
-        }
-    }
+    // Sentry disabled on iOS for Sideloadly / iOS 15.8.8 stability (prevents Mach exception handler abort).
     // Before startKoin, as on Android (SimpMusicApplication): the repositories read these once.
     runCatching { configLastfm(BuildKonfig.lastfmApiKey, BuildKonfig.lastfmSecret) }
     runCatching { configDiscord(BuildKonfig.discordClientId) }

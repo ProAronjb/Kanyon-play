@@ -69,25 +69,9 @@ interface MetricsBridge {
 /** Set by the app delegate, which runs before [initializeIosApp] starts Sentry and sends `app.open` through it. */
 internal var sentryBridge: MetricsBridge? = null
 
-/** From the app delegate. Only when this build reports to Sentry, as Android and Desktop install their sink. */
+/** Disabled on iOS for Sideloadly stability; keeps interface intact without starting Sentry. */
 fun iosSetMetricsBridge(bridge: MetricsBridge) {
-    if (BuildKonfig.sentryDsnIos.isEmpty()) return
-    sentryBridge = bridge
-    Telemetry.sink =
-        object : TelemetrySink {
-            override fun count(
-                name: String,
-                attributes: Map<String, String>,
-            ) = bridge.count(name, attributes)
-
-            override fun add(
-                name: String,
-                value: Double,
-                attributes: Map<String, String>,
-            ) = bridge.add(name, value, attributes)
-
-            override fun flush() = bridge.flush()
-        }
+    // Intentionally no-op on iOS
 }
 
 /**

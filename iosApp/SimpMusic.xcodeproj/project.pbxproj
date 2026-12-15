@@ -12,6 +12,7 @@
 		000000000000000000000017 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000016 /* Assets.xcassets */; };
 		000000000000000000000019 /* Sentry in Frameworks */ = {isa = PBXBuildFile; productRef = 000000000000000000000018 /* Sentry */; };
 		000000000000000000000032 /* CastBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000033 /* CastBridge.swift */; };
+		000000000000000000000038 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000039 /* ContentView.swift */; };
 		000000000000000000000034 /* GoogleCastStatic in Frameworks */ = {isa = PBXBuildFile; productRef = 000000000000000000000035 /* GoogleCastStatic */; };
 /* End PBXBuildFile section */
 
@@ -21,6 +22,7 @@
 		000000000000000000000009 /* ComposeApp.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = ComposeApp.framework; path = "../iosFramework/build/bin/$(KOTLIN_TARGET)/$(KOTLIN_FRAMEWORK_VARIANT)/ComposeApp.framework"; sourceTree = SOURCE_ROOT; };
 		000000000000000000000016 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		000000000000000000000033 /* CastBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CastBridge.swift; sourceTree = "<group>"; };
+		000000000000000000000039 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -50,6 +52,7 @@
 			isa = PBXGroup;
 			children = (
 				000000000000000000000007 /* SimpMusicApp.swift */,
+				000000000000000000000039 /* ContentView.swift */,
 				000000000000000000000033 /* CastBridge.swift */,
 				000000000000000000000016 /* Assets.xcassets */,
 			);
@@ -187,6 +190,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				000000000000000000000008 /* SimpMusicApp.swift in Sources */,
+				000000000000000000000038 /* ContentView.swift in Sources */,
 				000000000000000000000032 /* CastBridge.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

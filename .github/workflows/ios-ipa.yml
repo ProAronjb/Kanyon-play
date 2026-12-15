@@ -150,9 +150,10 @@ jobs:
             '<plist version="1.0"><dict/></plist>' > build/ios/empty.entitlements
           for fw in "$signed"/Frameworks/*.framework; do
             [ -d "$fw" ] || continue
-            codesign --force --sign - "$fw"
+            codesign --remove-signature "$fw" || true
+            codesign --force --sign - --timestamp=none "$fw"
           done
-          codesign --force --sign - --entitlements build/ios/empty.entitlements "$signed"
+          codesign --force --sign - --timestamp=none --entitlements build/ios/empty.entitlements "$signed"
           codesign --verify --deep --strict "$signed"
           (cd build/ios && zip -qry "../../dist/$name" Payload)
           unzip -tq "dist/$name"
