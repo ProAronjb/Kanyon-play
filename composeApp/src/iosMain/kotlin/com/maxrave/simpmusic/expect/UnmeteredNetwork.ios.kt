@@ -6,14 +6,18 @@ import platform.darwin.dispatch_get_main_queue
 
 private object Connectivity {
     var unmetered = false
-    private val monitor = nw_path_monitor_create()
+    private var monitor: Any? = null
     init {
-        nw_path_monitor_set_update_handler(monitor) { path ->
-            unmetered = path != null && nw_path_get_status(path) == nw_path_status_satisfied &&
-                !nw_path_is_expensive(path) && !nw_path_is_constrained(path)
+        runCatching {
+            val m = nw_path_monitor_create()
+            nw_path_monitor_set_update_handler(m) { path ->
+                unmetered = path != null && nw_path_get_status(path) == nw_path_status_satisfied &&
+                    !nw_path_is_expensive(path) && !nw_path_is_constrained(path)
+            }
+            nw_path_monitor_set_queue(m, dispatch_get_main_queue())
+            nw_path_monitor_start(m)
+            monitor = m
         }
-        nw_path_monitor_set_queue(monitor, dispatch_get_main_queue())
-        nw_path_monitor_start(monitor)
     }
 }
 

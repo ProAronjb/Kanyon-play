@@ -32,7 +32,7 @@ permissions:
 jobs:
   build-ipa:
     name: Build unsigned IPA
-    runs-on: macos-26
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v6
         with:
@@ -110,6 +110,7 @@ jobs:
             CODE_SIGN_IDENTITY="" \
             AD_HOC_CODE_SIGNING_ALLOWED=YES \
             IPHONEOS_DEPLOYMENT_TARGET=15.0 \
+            ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES=YES \
             SKIP_KOTLIN_BUILD=YES
 
       - name: Package IPA
@@ -146,11 +147,13 @@ jobs:
           done
           codesign --force --sign - --timestamp=none --entitlements build/ios/empty.entitlements "$signed"
           codesign --verify --deep --strict "$signed"
+          echo "=== Verifying Info.plist MinimumOSVersion ==="
+          /usr/libexec/PlistBuddy -c "Print :MinimumOSVersion" "$signed/Info.plist"
           echo "=== Verifying dynamic library linkage (otool -L) ==="
           check_weak_links() {
             local bin="$1"
             otool -L "$bin"
-            otool -L "$bin" | awk -v bin="$bin" '/^[[:space:]]*\/System\/Library\/Frameworks\/(AVRouting|Network|DeviceDiscoveryExtension)\.framework\// && !/weak/ { print "ERROR: Strong iOS 16+ framework link in " bin ": " $0 > "/dev/stderr"; bad=1 } END { exit (bad ? 1 : 0) }'
+            otool -L "$bin" | awk -v bin="$bin" '/^[[:space:]]*\/System\/Library\/Frameworks\/(AVRouting|Network|DeviceDiscoveryExtension|ActivityKit|WorkoutKit|GroupActivities|WidgetKit|AppIntents|WeatherKit|MusicKit|TipKit|SwiftData)\.framework\// && !/weak/ { print "ERROR: Strong iOS 16+ framework link in " bin ": " $0 > "/dev/stderr"; bad=1 } END { exit (bad ? 1 : 0) }'
           }
           check_weak_links "$signed/SimpMusic"
           echo "=== Checking _nw_endpoint_get_signature binding (nm -u) ==="
