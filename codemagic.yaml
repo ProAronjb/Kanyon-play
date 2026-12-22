@@ -13,11 +13,6 @@ workflows:
         - ~/.gradle/caches
         - ~/.gradle/wrapper
     scripts:
-      - name: Initialize git submodules
-        script: |
-          set -euo pipefail
-          git submodule update --init --recursive
-
       - name: Prepare build properties
         script: |
           set -euo pipefail

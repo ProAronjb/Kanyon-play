@@ -22,7 +22,6 @@ plugins {
     alias(libs.plugins.compose.multiplatform)
     alias(libs.plugins.android.kotlin.multiplatform.library)
     alias(libs.plugins.compose.compiler)
-    alias(libs.plugins.aboutlibraries.multiplatform)
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.build.config)
     alias(libs.plugins.osdetector)
@@ -169,8 +168,7 @@ kotlin {
             implementation(libs.androidx.paging.common)
             implementation(libs.paging.compose)
 
-            implementation(libs.aboutlibraries)
-            implementation(libs.aboutlibraries.compose.m3)
+            // AboutLibraries removed to shrink IPA size
 
             // Koin
             implementation(libs.koin.core)
@@ -966,20 +964,7 @@ kotlin {
     }
 }
 
-aboutLibraries {
-    collect.configPath = file("../config")
-    export {
-        outputFile = file("src/commonMain/composeResources/files/aboutlibraries.json")
-        prettyPrint = true
-        excludeFields = listOf("generated")
-    }
-    library {
-        // Enable the duplication mode, allows to merge, or link dependencies which relate
-        duplicationMode = com.mikepenz.aboutlibraries.plugin.DuplicateMode.MERGE
-        // Configure the duplication rule, to match "duplicates" with
-        duplicationRule = com.mikepenz.aboutlibraries.plugin.DuplicateRule.SIMPLE
-    }
-}
+// AboutLibraries config removed to shrink IPA size
 
 // Wire BuildKonfig output as input to AGP ArtProfile prepare tasks.
 // Required by Gradle 9 strict task dependency validation. BuildKonfig 0.21.0

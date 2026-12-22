@@ -537,8 +537,8 @@ fun LibraryScreen(
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             LibraryChipType.entries.forEach { type ->
-                // Mix for you left this row for a tab of its own.
-                if (type == LibraryChipType.YOUTUBE_MIX_FOR_YOU) {
+                // Mix for you left this row for a tab of its own; upstream Chart chip is removed.
+                if (type == LibraryChipType.YOUTUBE_MIX_FOR_YOU || type == LibraryChipType.CHART) {
                     return@forEach
                 }
                 if (type == LibraryChipType.YOUTUBE_MUSIC_PLAYLIST && !loggedIn) {

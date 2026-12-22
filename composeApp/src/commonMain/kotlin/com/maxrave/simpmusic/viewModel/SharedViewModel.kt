@@ -1600,9 +1600,9 @@ class SharedViewModel(
     }
 
     fun applyKanyonFirstLaunchDefaults() {
-        if (KanyonPreferences.getBoolean("kanyon_defaults_applied_v3", false)) return
+        if (KanyonPreferences.getBoolean("kanyon_defaults_applied_v4", false)) return
         viewModelScope.launch {
-            dataStoreManager.setThemeMode(DataStoreManager.THEME_MODE_AMOLED)
+            dataStoreManager.setThemeMode(DataStoreManager.THEME_MODE_DARK)
             dataStoreManager.setNowPlayingStyle(DataStoreManager.NOW_PLAYING_STYLE_APPLE_MUSIC)
             dataStoreManager.setEnableLiquidGlass(false)
             dataStoreManager.setBlogNotificationEnabled(false)
@@ -1612,6 +1612,7 @@ class SharedViewModel(
             KanyonPreferences.putBoolean("kanyon_defaults_applied", true)
             KanyonPreferences.putBoolean("kanyon_defaults_applied_v2", true)
             KanyonPreferences.putBoolean("kanyon_defaults_applied_v3", true)
+            KanyonPreferences.putBoolean("kanyon_defaults_applied_v4", true)
         }
     }
 

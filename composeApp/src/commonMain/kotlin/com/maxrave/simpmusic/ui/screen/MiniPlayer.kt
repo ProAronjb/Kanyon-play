@@ -193,18 +193,7 @@ fun MiniPlayer(
     val luminance = rememberGlassLuminance(layer, enabled = useGlassSurface && isVisible)
 
     val isDarkTheme = LocalIsDarkTheme.current
-    val textColor by animateColorAsState(
-        // With liquid glass the surface follows the theme (light = frosted white → black text);
-        // without it, the card is a theme surface, so its foreground token.
-        targetValue =
-            if (useGlassSurface) {
-                if (isDarkTheme) Color.White else Color.Black
-            } else {
-                MaterialTheme.colorScheme.onSurface
-            },
-        label = "MiniPlayerTextColor",
-        animationSpec = tween(500),
-    )
+    val textColor = Color.White
 
     val (songEntity, setSongEntity) =
         remember {
@@ -278,20 +267,11 @@ fun MiniPlayer(
     }
 
     if (getPlatform() == Platform.Android || getPlatform() == Platform.iOS) {
-        // One shape for both the Card and the clip below. They must not diverge: the clip wraps
-        // the Card's own background draw, so the larger radius wins and silently becomes the
-        // visible one.
-        val miniPlayerShape = CircleShape
-        // Without glass the card follows the theme, not the playing artwork.
-        val cardColor =
-            if (isLiquidGlassEnabled == DataStoreManager.TRUE) {
-                Color.Transparent
-            } else {
-                // Same opaque surface as the bottom bar capsule, so the two floating surfaces read as one set.
-                MaterialTheme.colorScheme.surfaceContainer
-            }
-        // The flat (default) card: round artwork and controls sitting in filled circles. Glass keeps its own look.
-        val isFlat = isLiquidGlassEnabled != DataStoreManager.TRUE
+        // Spotify-style docked rounded card (8.dp radius, 100% opaque solid #242424, zero blur/transparency).
+        val miniPlayerShape = RoundedCornerShape(8.dp)
+        val cardColor = Color(0xFF242424)
+        val controlTint = Color.White
+        val isFlat = true
         Card(
             shape = miniPlayerShape,
             colors =
@@ -301,14 +281,7 @@ fun MiniPlayer(
                 ),
             modifier =
                 modifier
-                    .preferredFrameRate(MINI_PLAYER_FRAME_RATE)
                     .then(
-                        if (isLiquidGlassEnabled == DataStoreManager.TRUE) {
-                            Modifier.liquidGlass(backdrop, layer, luminance, RoundedCornerShape(16.dp))
-                        } else {
-                            Modifier
-                        },
-                    ).then(
                         Modifier
                             .clip(miniPlayerShape)
                             .offset { IntOffset(0, offsetY.value.roundToInt()) }
@@ -404,7 +377,7 @@ fun MiniPlayer(
                                         .align(Alignment.CenterVertically),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                // Clean static rounded square thumbnail (wavy rotating ring removed so GPU stays idle).
+                                // Clean static rounded square album art (42.dp, 4.dp radius, zero wavy/rotating border).
                                 AsyncImage(
                                     model =
                                         ImageRequest
@@ -418,8 +391,8 @@ fun MiniPlayer(
                                     contentScale = ContentScale.Crop,
                                     modifier =
                                         Modifier
-                                            .size(40.dp)
-                                            .clip(ArtworkShape),
+                                            .size(42.dp)
+                                            .clip(RoundedCornerShape(4.dp)),
                                 )
                             }
                             Spacer(modifier = Modifier.width(10.dp))
@@ -464,43 +437,34 @@ fun MiniPlayer(
                                     ) {
                                         Text(
                                             text = (songEntity?.title ?: "").toString(),
-                                            style = if (isFlat) typo().titleSmall else typo().labelSmall,
-                                            color = textColor,
+                                            style = typo().titleSmall,
+                                            color = Color.White,
                                             maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
                                             modifier =
                                                 Modifier
                                                     .fillMaxWidth()
-                                                    .wrapContentHeight(
-                                                        align = Alignment.CenterVertically,
-                                                    ).titleMarquee(
-                                                        iterations = Int.MAX_VALUE,
-                                                        animationMode = MarqueeAnimationMode.Immediately,
-                                                    ).focusable(),
+                                                    .wrapContentHeight(align = Alignment.CenterVertically),
                                         )
                                         Row(verticalAlignment = Alignment.CenterVertically) {
                                             androidx.compose.animation.AnimatedVisibility(visible = songEntity?.isExplicit == true) {
                                                 ExplicitBadge(
                                                     modifier =
                                                         Modifier
-                                                            .size(20.dp)
-                                                            .padding(end = 4.dp)
-                                                            .weight(1f),
+                                                            .size(16.dp)
+                                                            .padding(end = 4.dp),
                                                 )
                                             }
                                             Text(
                                                 text = (songEntity?.artistName?.connectArtists() ?: ""),
-                                                style = if (isFlat) typo().bodySmall.copy(fontSize = scaledSp(10)) else typo().bodySmall,
+                                                style = typo().bodySmall.copy(fontSize = scaledSp(11)),
                                                 maxLines = 1,
-                                                color = if (isFlat) MaterialTheme.colorScheme.onSurfaceVariant else textColor,
+                                                overflow = TextOverflow.Ellipsis,
+                                                color = Color(0xFFB3B3B3),
                                                 modifier =
                                                     Modifier
                                                         .weight(1f)
-                                                        .wrapContentHeight(
-                                                            align = Alignment.CenterVertically,
-                                                        ).titleMarquee(
-                                                            iterations = Int.MAX_VALUE,
-                                                            animationMode = MarqueeAnimationMode.Immediately,
-                                                        ).focusable(),
+                                                        .wrapContentHeight(align = Alignment.CenterVertically),
                                             )
                                         }
                                     }
@@ -508,80 +472,57 @@ fun MiniPlayer(
                             }
                         }
                     }
-                    // Flat: 40dp in the 56dp pill leaves an even 8dp ring.
-                    val controlSize = if (isFlat) 40.dp else 48.dp
-                    val playColor = if (isFlat) MaterialTheme.colorScheme.onPrimary else textColor
-                    Spacer(modifier = Modifier.width(if (isFlat) 8.dp else 15.dp))
-                    // background(shape), not clip: the heart's like-burst draws outside its bounds.
+                    // Clean Spotify-style icon buttons (no heavy circular pill backgrounds).
+                    val controlSize = 36.dp
+                    val playColor = Color.White
+                    Spacer(modifier = Modifier.width(8.dp))
                     Box(
-                        modifier =
-                            if (isFlat) {
-                                Modifier
-                                    .size(controlSize)
-                                    .background(MaterialTheme.colorScheme.surfaceContainerHighest, CircleShape)
-                            } else {
-                                Modifier
-                            },
+                        modifier = Modifier.size(controlSize),
                         contentAlignment = Alignment.Center,
                     ) {
-                        HeartCheckBox(checked = liked, size = 30, tint = textColor) {
+                        HeartCheckBox(checked = liked, size = 24, tint = Color.White) {
                             sharedViewModel.onUIEvent(UIEvent.ToggleLike)
                         }
                     }
-                    Spacer(modifier = Modifier.width(if (isFlat) 8.dp else 15.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
                     Box(
-                        modifier =
-                            Modifier
-                                .size(controlSize)
-                                .then(if (isFlat) Modifier.background(MaterialTheme.colorScheme.primary, CircleShape) else Modifier),
+                        modifier = Modifier.size(controlSize),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Crossfade(targetState = loading, label = "") {
-                            if (it) {
-                                Box(modifier = Modifier.size(controlSize), contentAlignment = Alignment.Center) {
-                                    CircularProgressIndicator(
-                                        modifier = Modifier.size(18.dp),
-                                        color = playColor,
-                                        strokeWidth = 3.dp,
-                                    )
-                                }
-                            } else {
-                                PlayPauseButton(isPlaying = isPlaying, modifier = Modifier.size(controlSize), tint = playColor) {
-                                    sharedViewModel.onUIEvent(UIEvent.PlayPause)
-                                }
+                        if (loading) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(18.dp),
+                                color = playColor,
+                                strokeWidth = 2.dp,
+                            )
+                        } else {
+                            PlayPauseButton(isPlaying = isPlaying, modifier = Modifier.size(controlSize), tint = playColor) {
+                                sharedViewModel.onUIEvent(UIEvent.PlayPause)
                             }
                         }
                     }
-
-                    Spacer(modifier = Modifier.width(if (isFlat) 8.dp else 15.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
                 }
-                // The flat card shows progress as the ring around its artwork instead.
-                if (!isFlat) {
-                    Box(
-                        modifier =
-                            Modifier
-                                .wrapContentSize(Alignment.Center)
-                                .padding(
-                                    horizontal = 10.dp,
-                                ).align(Alignment.BottomCenter),
-                    ) {
-                        LeftToRight {
-                            LinearProgressIndicator(
-                                progress = { animatedProgress },
-                                modifier =
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .height(1.dp)
-                                        .background(
-                                            color = Color.Transparent,
-                                            shape = RoundedCornerShape(4.dp),
-                                        ),
-                                color = textColor,
-                                trackColor = Color.Transparent,
-                                strokeCap = StrokeCap.Round,
-                                drawStopIndicator = {},
-                            )
-                        }
+                // Ultra-thin 2.dp horizontal progress bar along the bottom edge of the card.
+                Box(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 8.dp)
+                            .align(Alignment.BottomCenter),
+                ) {
+                    LeftToRight {
+                        LinearProgressIndicator(
+                            progress = { animatedProgress },
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .height(2.dp),
+                            color = Color.White,
+                            trackColor = Color(0x40FFFFFF),
+                            strokeCap = StrokeCap.Round,
+                            drawStopIndicator = {},
+                        )
                     }
                 }
             }

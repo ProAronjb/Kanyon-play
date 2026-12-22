@@ -21,8 +21,8 @@ class DevicePerformanceManagerTest {
         assertFalse(profile.enableBlur)
         assertFalse(profile.enableDynamicAmbientGlow)
         assertFalse(profile.enableFullAudioPrefetch)
-        assertEquals(320, profile.maxArtworkSizePx)
-        assertEquals(32L * 1024L * 1024L, profile.imageMemoryCacheMaxBytes)
+        assertEquals(600, profile.maxArtworkSizePx)
+        assertEquals(48L * 1024L * 1024L, profile.imageMemoryCacheMaxBytes)
     }
 
     @Test

@@ -52,10 +52,10 @@ data class PerformanceProfile(
         get() = !isLowTier
 
     val maxArtworkSizePx: Int
-        get() = if (isLowTier) 320 else 800
+        get() = if (isLowTier) 600 else 800
 
     val imageMemoryCacheMaxBytes: Long
-        get() = if (isLowTier) 32L * 1024L * 1024L else 128L * 1024L * 1024L
+        get() = if (isLowTier) 48L * 1024L * 1024L else 128L * 1024L * 1024L
 
     val enableFullAudioPrefetch: Boolean
         get() = !isLowTier

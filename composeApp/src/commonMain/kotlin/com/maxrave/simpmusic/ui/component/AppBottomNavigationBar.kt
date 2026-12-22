@@ -122,35 +122,57 @@ fun AppBottomNavigationBar(
         }
     }
 
-    // Search rides in its own circular button, so the capsule holds everything else.
-    val barTabs = bottomNavScreens.filter { it != BottomNavScreen.Search }
+    // Spotify-style 3-tab dock: Home, Search, Library only (100% opaque solid surface, zero blur/overdraw).
+    val barTabs =
+        listOf(
+            BottomNavScreen.Home,
+            BottomNavScreen.Search,
+            BottomNavScreen.Library,
+        )
+    val isLight = MaterialTheme.colorScheme.background.red > 0.5f &&
+        MaterialTheme.colorScheme.background.green > 0.5f &&
+        MaterialTheme.colorScheme.background.blue > 0.5f
+    val barBackground = if (isLight) Color(0xFFFFFFFF) else Color(0xFF121212)
+    val activeColor = if (isLight) Color(0xFF000000) else Color(0xFFFFFFFF)
+    val inactiveColor = if (isLight) Color(0xFF6A6A6A) else Color(0xFFB3B3B3)
 
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        // One centred cluster — capsule, gap, FAB — exactly like the glass bar: fill = false keeps
-        // the capsule at its measured width, so the leftover goes around the cluster instead of
-        // wedging itself between the capsule and the search button.
-        horizontalArrangement = Arrangement.Center,
+        horizontalArrangement = Arrangement.SpaceEvenly,
         modifier =
             Modifier
                 .fillMaxWidth()
+                .background(barBackground)
                 .windowInsetsPadding(NavigationBarDefaults.windowInsets)
-                .padding(horizontal = 16.dp)
-                .padding(top = 4.dp, bottom = 8.dp),
+                .height(58.dp),
     ) {
-        BoxWithConstraints(Modifier.weight(1f, fill = false)) {
-            FlatTabBar(
-                tabs = barTabs,
-                selectedIndex = selectedIndex,
-                availableWidth = maxWidth,
-                onTabSelected = selectTab,
-            )
+        barTabs.forEach { screen ->
+            val selected =
+                currentBackStackEntry?.destination?.hierarchy?.any {
+                    it.hasRoute(screen.destination::class)
+                } == true || selectedIndex == screen.ordinal
+            val tint = if (selected) activeColor else inactiveColor
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+                modifier =
+                    Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .clickable { selectTab(screen) },
+            ) {
+                CompositionLocalProvider(LocalContentColor provides tint) {
+                    screen.icon()
+                }
+                Spacer(Modifier.height(3.dp))
+                Text(
+                    text = stringResource(screen.title),
+                    style = typo().labelSmall,
+                    color = tint,
+                    maxLines = 1,
+                )
+            }
         }
-        Spacer(Modifier.size(12.dp))
-        FlatSearchButton(
-            selected = selectedIndex == BottomNavScreen.Search.ordinal,
-            onClick = { selectTab(BottomNavScreen.Search) },
-        )
     }
 }
 

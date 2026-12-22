@@ -183,12 +183,6 @@ import com.maxrave.simpmusic.viewModel.SharedViewModel
 import com.maxrave.simpmusic.performance.DevicePerformanceManager
 import com.maxrave.simpmusic.performance.HardwareTier
 import com.maxrave.simpmusic.performance.PerformanceOverride
-import com.mikepenz.aboutlibraries.entity.Library
-import com.mikepenz.aboutlibraries.ui.compose.ChipColors
-import com.mikepenz.aboutlibraries.ui.compose.LibraryDefaults
-import com.mikepenz.aboutlibraries.ui.compose.m3.LibrariesContainer
-import com.mikepenz.aboutlibraries.ui.compose.m3.libraryColors
-import com.mikepenz.aboutlibraries.ui.compose.produceLibraries
 import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.blur.hazeBlur
 import dev.chrisbanes.haze.hazeSource
@@ -726,7 +720,7 @@ fun SettingScreen(
     val textSize by viewModel.textSize.collectAsStateWithLifecycle()
     val animatedLyricsBackground by viewModel.animatedLyricsBackground.collectAsStateWithLifecycle()
     val lyricsBackgroundPulse by viewModel.lyricsBackgroundPulse.collectAsStateWithLifecycle()
-    val themeMode by sharedViewModel.getThemeMode().collectAsStateWithLifecycle(DataStoreManager.THEME_MODE_AMOLED)
+    val themeMode by sharedViewModel.getThemeMode().collectAsStateWithLifecycle(DataStoreManager.THEME_MODE_DARK)
     val performanceProfile by DevicePerformanceManager.profile.collectAsStateWithLifecycle()
     val themeColorSource by sharedViewModel.getThemeColorSource().collectAsStateWithLifecycle(DataStoreManager.THEME_COLOR_DEFAULT)
     val customThemeColorHex by sharedViewModel.getCustomThemeColor().collectAsStateWithLifecycle(DataStoreManager.DEFAULT_THEME_COLOR_HEX)
@@ -926,7 +920,6 @@ fun SettingScreen(
                                 DataStoreManager.THEME_MODE_SYSTEM to stringResource(Res.string.theme_mode_system),
                                 DataStoreManager.THEME_MODE_DARK to stringResource(Res.string.theme_mode_dark),
                                 DataStoreManager.THEME_MODE_LIGHT to stringResource(Res.string.theme_mode_light),
-                                DataStoreManager.THEME_MODE_AMOLED to stringResource(Res.string.theme_mode_amoled),
                             )
                         SettingItem(
                             title = stringResource(Res.string.theme),
@@ -1403,100 +1396,6 @@ fun SettingScreen(
                         },
                     )
                     SettingItem(
-                        title = stringResource(Res.string.quality),
-                        subtitle = quality ?: "",
-                        smallSubtitle = true,
-                        onClick = {
-                            viewModel.setAlertData(
-                                SettingAlertState(
-                                    title = runBlocking { getString(Res.string.quality) },
-                                    selectOne =
-                                        SettingAlertState.SelectData(
-                                            listSelect =
-                                                QUALITY.items.map { item ->
-                                                    (item.toString() == quality) to item.toString()
-                                                },
-                                        ),
-                                    confirm =
-                                        runBlocking { getString(Res.string.change) } to { state ->
-                                            viewModel.changeQuality(state.selectOne?.getSelected())
-                                        },
-                                    dismiss = runBlocking { getString(Res.string.cancel) },
-                                ),
-                            )
-                        },
-                    )
-                    SettingItem(
-                        title = stringResource(Res.string.download_quality),
-                        subtitle = downloadQuality ?: "",
-                        smallSubtitle = true,
-                        onClick = {
-                            viewModel.setAlertData(
-                                SettingAlertState(
-                                    title = runBlocking { getString(Res.string.download_quality) },
-                                    selectOne =
-                                        SettingAlertState.SelectData(
-                                            listSelect =
-                                                QUALITY.items.map { item ->
-                                                    (item.toString() == downloadQuality) to item.toString()
-                                                },
-                                        ),
-                                    confirm =
-                                        runBlocking { getString(Res.string.change) } to { state ->
-                                            state.selectOne?.getSelected()?.let { viewModel.setDownloadQuality(it) }
-                                        },
-                                    dismiss = runBlocking { getString(Res.string.cancel) },
-                                ),
-                            )
-                        },
-                    )
-                    SettingItem(
-                        title = stringResource(Res.string.video_quality),
-                        subtitle = videoQuality ?: "",
-                        onClick = {
-                            viewModel.setAlertData(
-                                SettingAlertState(
-                                    title = runBlocking { getString(Res.string.video_quality) },
-                                    selectOne =
-                                        SettingAlertState.SelectData(
-                                            listSelect =
-                                                VIDEO_QUALITY.items.map { item ->
-                                                    (item.toString() == videoQuality) to item.toString()
-                                                },
-                                        ),
-                                    confirm =
-                                        runBlocking { getString(Res.string.change) } to { state ->
-                                            viewModel.changeVideoQuality(state.selectOne?.getSelected() ?: "")
-                                        },
-                                    dismiss = runBlocking { getString(Res.string.cancel) },
-                                ),
-                            )
-                        },
-                    )
-                    SettingItem(
-                        title = stringResource(Res.string.video_download_quality),
-                        subtitle = videoDownloadQuality ?: "",
-                        onClick = {
-                            viewModel.setAlertData(
-                                SettingAlertState(
-                                    title = runBlocking { getString(Res.string.video_download_quality) },
-                                    selectOne =
-                                        SettingAlertState.SelectData(
-                                            listSelect =
-                                                VIDEO_QUALITY.items.map { item ->
-                                                    (item.toString() == videoDownloadQuality) to item.toString()
-                                                },
-                                        ),
-                                    confirm =
-                                        runBlocking { getString(Res.string.change) } to { state ->
-                                            viewModel.setVideoDownloadQuality(state.selectOne?.getSelected() ?: "")
-                                        },
-                                    dismiss = runBlocking { getString(Res.string.cancel) },
-                                ),
-                            )
-                        },
-                    )
-                    SettingItem(
                         title = stringResource(Res.string.auto_download_liked_songs),
                         subtitle = stringResource(Res.string.auto_download_liked_songs_description),
                         smallSubtitle = true,
@@ -1547,12 +1446,6 @@ fun SettingScreen(
                             )
                         }
                     }
-                    SettingItem(
-                        title = stringResource(Res.string.play_video_for_video_track_instead_of_audio_only),
-                        subtitle = stringResource(Res.string.such_as_music_video_lyrics_video_podcasts_and_more),
-                        smallSubtitle = true,
-                        switch = (playVideo to { viewModel.setPlayVideoInsteadOfAudio(it) }),
-                    )
                     SettingItem(
                         title = stringResource(Res.string.radio_audio_only),
                         subtitle = stringResource(Res.string.radio_audio_only_description),
@@ -2016,111 +1909,6 @@ fun SettingScreen(
                             switch = (killServiceOnExit to { viewModel.setKillServiceOnExit(it) }),
                         )
                     }
-                    // Crossfade (all platforms)
-                    SettingItem(
-                        title = stringResource(Res.string.crossfade),
-                        subtitle =
-                            if (castState.isRemote) {
-                                stringResource(Res.string.not_available_while_casting)
-                            } else {
-                                stringResource(Res.string.crossfade_description)
-                            },
-                        smallSubtitle = true,
-                        switch = (crossfadeEnabled to { viewModel.setCrossfadeEnabled(it) }),
-                        isEnable = !castState.isRemote,
-                    )
-                    AnimatedVisibility(visible = crossfadeEnabled) {
-                        Column {
-                            SettingItem(
-                                title = stringResource(Res.string.crossfade_duration),
-                                subtitle =
-                                    if (castState.isRemote) {
-                                        stringResource(Res.string.not_available_while_casting)
-                                    } else if (crossfadeDuration == DataStoreManager.CROSSFADE_DURATION_AUTO) {
-                                        stringResource(Res.string.crossfade_auto)
-                                    } else {
-                                        "${crossfadeDuration / 1000}s"
-                                    },
-                                isEnable = !castState.isRemote,
-                                onClick = {
-                                    viewModel.setAlertData(
-                                        SettingAlertState(
-                                            title = runBlocking { getString(Res.string.crossfade_duration) },
-                                            selectOne =
-                                                SettingAlertState.SelectData(
-                                                    listSelect =
-                                                        listOf(
-                                                            (crossfadeDuration == DataStoreManager.CROSSFADE_DURATION_AUTO) to
-                                                                runBlocking { getString(Res.string.crossfade_auto) },
-                                                            (crossfadeDuration == 1000) to "1s",
-                                                            (crossfadeDuration == 2000) to "2s",
-                                                            (crossfadeDuration == 3000) to "3s",
-                                                            (crossfadeDuration == 5000) to "5s",
-                                                            (crossfadeDuration == 8000) to "8s",
-                                                            (crossfadeDuration == 10000) to "10s",
-                                                            (crossfadeDuration == 12000) to "12s",
-                                                            (crossfadeDuration == 15000) to "15s",
-                                                            (crossfadeDuration == 20000) to "20s",
-                                                            (crossfadeDuration == 30000) to "30s",
-                                                        ),
-                                                ),
-                                            confirm =
-                                                runBlocking { getString(Res.string.change) } to { state ->
-                                                    val duration =
-                                                        when (state.selectOne?.getSelected()) {
-                                                            runBlocking {
-                                                                getString(
-                                                                    Res.string.crossfade_auto,
-                                                                )
-                                                            },
-                                                            -> DataStoreManager.CROSSFADE_DURATION_AUTO
-                                                            "1s" -> 1000
-                                                            "2s" -> 2000
-                                                            "3s" -> 3000
-                                                            "5s" -> 5000
-                                                            "8s" -> 8000
-                                                            "10s" -> 10000
-                                                            "12s" -> 12000
-                                                            "15s" -> 15000
-                                                            "20s" -> 20000
-                                                            "30s" -> 30000
-                                                            else -> 5000
-                                                        }
-                                                    viewModel.setCrossfadeDuration(duration)
-                                                },
-                                            dismiss = runBlocking { getString(Res.string.cancel) },
-                                        ),
-                                    )
-                                },
-                            )
-    //                        if (getPlatform() == Platform.Android) {
-                            SettingItem(
-                                title = stringResource(Res.string.crossfade_dj_mode),
-                                subtitle =
-                                    if (castState.isRemote) {
-                                        stringResource(Res.string.not_available_while_casting)
-                                    } else {
-                                        stringResource(Res.string.crossfade_dj_mode_description)
-                                    },
-                                smallSubtitle = true,
-                                switch = ((crossfadeDjMode) to { viewModel.setCrossfadeDjMode(it) }),
-                                isEnable = !castState.isRemote,
-                            )
-                            SettingItem(
-                                title = stringResource(Res.string.crossfade_skip_album),
-                                subtitle =
-                                    if (castState.isRemote) {
-                                        stringResource(Res.string.not_available_while_casting)
-                                    } else {
-                                        stringResource(Res.string.crossfade_skip_album_description)
-                                    },
-                                smallSubtitle = true,
-                                switch = ((crossfadeSkipAlbum) to { viewModel.setCrossfadeSkipAlbum(it) }),
-                                isEnable = !castState.isRemote,
-                            )
-    //                        }
-                        }
-                    }
                 }
             }
             // Deliberately not part of "storage" further down, which is Android-only: tracking and the
@@ -2257,220 +2045,6 @@ fun SettingScreen(
                             )
                         },
                     )
-                    SettingItem(
-                        title = stringResource(Res.string.help_build_lyrics_database),
-                        subtitle = stringResource(Res.string.help_build_lyrics_database_description),
-                        switch = (helpBuildLyricsDatabase to { viewModel.setHelpBuildLyricsDatabase(it) }),
-                    )
-                    SettingItem(
-                        title = stringResource(Res.string.contributor_name),
-                        subtitle = contributor.first.ifEmpty { stringResource(Res.string.anonymous) },
-                        isEnable = helpBuildLyricsDatabase,
-                        onClick = {
-                            viewModel.setAlertData(
-                                SettingAlertState(
-                                    title = runBlocking { getString(Res.string.contributor_name) },
-                                    textField =
-                                        SettingAlertState.TextFieldData(
-                                            label = runBlocking { getString(Res.string.contributor_name) },
-                                            value = "",
-                                        ),
-                                    message = "",
-                                    confirm =
-                                        runBlocking { getString(Res.string.set) } to { state ->
-                                            viewModel.setContributorName(state.textField?.value ?: "")
-                                        },
-                                    dismiss = runBlocking { getString(Res.string.cancel) },
-                                ),
-                            )
-                        },
-                    )
-                    SettingItem(
-                        title = stringResource(Res.string.contributor_email),
-                        subtitle = contributor.second.ifEmpty { stringResource(Res.string.anonymous) },
-                        isEnable = helpBuildLyricsDatabase,
-                        onClick = {
-                            viewModel.setAlertData(
-                                SettingAlertState(
-                                    title = runBlocking { getString(Res.string.contributor_email) },
-                                    textField =
-                                        SettingAlertState.TextFieldData(
-                                            label = runBlocking { getString(Res.string.contributor_email) },
-                                            value = "",
-                                            verifyCodeBlock = {
-                                                if (it.isNotEmpty()) {
-                                                    (it.contains("@")) to runBlocking { getString(Res.string.invalid) }
-                                                } else {
-                                                    true to ""
-                                                }
-                                            },
-                                        ),
-                                    message = "",
-                                    confirm =
-                                        runBlocking { getString(Res.string.set) } to { state ->
-                                            viewModel.setContributorEmail(state.textField?.value ?: "")
-                                        },
-                                    dismiss = runBlocking { getString(Res.string.cancel) },
-                                ),
-                            )
-                        },
-                    )
-                }
-            }
-            item(key = "AI") {
-                SettingGroup(title = stringResource(Res.string.ai)) {
-                    SettingItem(
-                        title = stringResource(Res.string.ai_provider),
-                        subtitle = aiProviderNames[aiProvider] ?: stringResource(Res.string.unknown),
-                        onClick = {
-                            viewModel.setAlertData(
-                                SettingAlertState(
-                                    title = runBlocking { getString(Res.string.ai_provider) },
-                                    selectOne =
-                                        SettingAlertState.SelectData(
-                                            listSelect = aiProviderNames.map { (provider, name) -> (provider == aiProvider) to name },
-                                        ),
-                                    confirm =
-                                        runBlocking { getString(Res.string.change) } to { state ->
-                                            val selected = state.selectOne?.getSelected()
-                                            viewModel.setAIProvider(
-                                                aiProviderNames.entries.firstOrNull { it.value == selected }?.key
-                                                    ?: DataStoreManager.AI_PROVIDER_OPENAI,
-                                            )
-                                        },
-                                    dismiss = runBlocking { getString(Res.string.cancel) },
-                                ),
-                            )
-                        },
-                    )
-                    SettingItem(
-                        title = stringResource(Res.string.ai_api_key),
-                        subtitle = if (isHasApiKey) "XXXXXXXXXX" else "N/A",
-                        isEnable = aiProvider != DataStoreManager.AI_PROVIDER_KILO,
-                        onClick = {
-                            viewModel.setAlertData(
-                                SettingAlertState(
-                                    title = runBlocking { getString(Res.string.ai_api_key) },
-                                    textField =
-                                        SettingAlertState.TextFieldData(
-                                            label = runBlocking { getString(Res.string.ai_api_key) },
-                                            value = "",
-                                            verifyCodeBlock = {
-                                                (it.isNotEmpty()) to runBlocking { getString(Res.string.invalid_api_key) }
-                                            },
-                                        ),
-                                    message = "",
-                                    confirm =
-                                        runBlocking { getString(Res.string.set) } to { state ->
-                                            viewModel.setAIApiKey(state.textField?.value ?: "")
-                                        },
-                                    dismiss = runBlocking { getString(Res.string.cancel) },
-                                ),
-                            )
-                        },
-                    )
-                    SettingItem(
-                        title = stringResource(Res.string.custom_ai_model_id),
-                        subtitle =
-                            customModelId.ifEmpty {
-                                // Presets have no default model, except Kilo.
-                                if (aiProvider == DataStoreManager.AI_PROVIDER_KILO) {
-                                    stringResource(Res.string.default_model_kilo)
-                                } else if (aiProvider in DataStoreManager.AI_PROVIDER_PRESETS) {
-                                    stringResource(Res.string.ai_model_id_required)
-                                } else {
-                                    stringResource(Res.string.default_models)
-                                }
-                            },
-                        isEnable = aiProvider != DataStoreManager.AI_PROVIDER_KILO,
-                        onClick = {
-                            viewModel.loadAiModels()
-                            showAiModelPicker = true
-                        },
-                    )
-                    // Custom OpenAI Base URL - only show when Custom OpenAI is selected
-                    if (aiProvider == DataStoreManager.AI_PROVIDER_CUSTOM_OPENAI) {
-                        val defaultBaseUrl = "https://api.openai.com/v1/"
-                        val customBaseUrlTitle = stringResource(Res.string.custom_base_url)
-                        val baseUrlLabel = stringResource(Res.string.base_url)
-                        val invalidUrlFormat = stringResource(Res.string.invalid_url_format)
-                        val customBaseUrlMessage = stringResource(Res.string.custom_base_url_message, defaultBaseUrl)
-                        val customHeadersJsonTitle = stringResource(Res.string.custom_headers_json)
-                        val headersJsonLabel = stringResource(Res.string.headers_json)
-                        val invalidJsonFormat = stringResource(Res.string.invalid_json_format)
-                        // The example JSON stays out of the translated text, so no translation can break it.
-                        val customHeadersMessage =
-                            stringResource(Res.string.custom_headers_message) + "\n{\"key1\":\"value1\",\"key2\":\"value2\"}"
-                        SettingItem(
-                            title = customBaseUrlTitle,
-                            subtitle = customOpenAIBaseUrl.ifEmpty { defaultBaseUrl },
-                            onClick = {
-                                viewModel.setAlertData(
-                                    SettingAlertState(
-                                        title = customBaseUrlTitle,
-                                        textField =
-                                            SettingAlertState.TextFieldData(
-                                                label = baseUrlLabel,
-                                                value = customOpenAIBaseUrl,
-                                                verifyCodeBlock = {
-                                                    (it.isEmpty() || it.startsWith("http")) to invalidUrlFormat
-                                                },
-                                            ),
-                                        message = customBaseUrlMessage,
-                                        confirm =
-                                            runBlocking { getString(Res.string.set) } to { state ->
-                                                val baseUrl = state.textField?.value ?: ""
-                                                viewModel.setCustomOpenAIBaseUrl(baseUrl)
-                                                localNetworkPermission.requestIfNeeded(baseUrl)
-                                            },
-                                        dismiss = runBlocking { getString(Res.string.cancel) },
-                                    ),
-                                )
-                            },
-                        )
-                        SettingItem(
-                            title = stringResource(Res.string.custom_headers),
-                            subtitle = stringResource(if (customOpenAIHeaders.isNotEmpty()) Res.string.configured else Res.string.not_set),
-                            onClick = {
-                                viewModel.setAlertData(
-                                    SettingAlertState(
-                                        title = customHeadersJsonTitle,
-                                        textField =
-                                            SettingAlertState.TextFieldData(
-                                                label = headersJsonLabel,
-                                                value = customOpenAIHeaders,
-                                                verifyCodeBlock = { input ->
-                                                    if (input.isEmpty()) {
-                                                        true to null
-                                                    } else {
-                                                        try {
-                                                            // Simple validation: check if it looks like JSON
-                                                            val trimmed = input.trim()
-                                                            (trimmed.startsWith("{") && trimmed.endsWith("}")) to invalidJsonFormat
-                                                        } catch (e: Exception) {
-                                                            false to invalidJsonFormat
-                                                        }
-                                                    }
-                                                },
-                                            ),
-                                        message = customHeadersMessage,
-                                        confirm =
-                                            runBlocking { getString(Res.string.set) } to { state ->
-                                                viewModel.setCustomOpenAIHeaders(state.textField?.value ?: "")
-                                            },
-                                        dismiss = runBlocking { getString(Res.string.cancel) },
-                                    ),
-                                )
-                            },
-                        )
-                    }
-                    SettingItem(
-                        title = stringResource(Res.string.use_ai_translation),
-                        subtitle = stringResource(Res.string.use_ai_translation_description),
-                        switch = (useAITranslation to { viewModel.setAITranslation(it) }),
-                        // Kilo translates with no key.
-                        isEnable = isHasApiKey || aiProvider == DataStoreManager.AI_PROVIDER_KILO,
-                    )
                 }
             }
             item(key = "spotify") {
@@ -2522,39 +2096,6 @@ fun SettingScreen(
                     )
                 }
             }
-            item(key = "discord") {
-                SettingGroup(title = stringResource(Res.string.discord_integration)) {
-                    SettingItem(
-                        title =
-                            if (discordLoggedIn) {
-                                stringResource(Res.string.log_out_from_discord)
-                            } else {
-                                stringResource(Res.string.log_in_to_discord)
-                            },
-                        subtitle =
-                            if (discordLoggedIn) {
-                                stringResource(Res.string.logged_in)
-                            } else {
-                                stringResource(Res.string.intro_login_to_discord)
-                            },
-                        onClick = {
-                            if (discordLoggedIn) {
-                                viewModel.confirmLogOut(
-                                    confirmLabel = runBlocking { getString(Res.string.log_out_from_discord) },
-                                ) { viewModel.logOutDiscord() }
-                            } else {
-                                navController.navigate(DiscordLoginDestination)
-                            }
-                        },
-                    )
-                    SettingItem(
-                        title = stringResource(Res.string.enable_rich_presence),
-                        subtitle = stringResource(Res.string.rich_presence_info),
-                        switch = (richPresenceEnabled to { viewModel.setDiscordRichPresenceEnabled(it) }),
-                        isEnable = discordLoggedIn,
-                    )
-                }
-            }
             // Hidden entirely when the build carries no Last.fm credentials — a FOSS build, or a full
             // build whose local.properties has no key.
             if (viewModel.lastfmAvailable) {
@@ -2590,133 +2131,6 @@ fun SettingScreen(
                             isEnable = lastfmLoggedIn,
                         )
                     }
-                }
-            }
-            // ListenBrainz needs no app credentials, so unlike Last.fm it shows in every build.
-            item(key = "listenbrainz") {
-                SettingGroup(title = stringResource(Res.string.listenbrainz)) {
-                    SettingItem(
-                        title =
-                            if (listenBrainzLoggedIn) {
-                                stringResource(Res.string.log_out_from_listenbrainz)
-                            } else {
-                                stringResource(Res.string.log_in_to_listenbrainz)
-                            },
-                        subtitle =
-                            if (listenBrainzLoggedIn) {
-                                stringResource(Res.string.logged_in_as, listenBrainzUsername)
-                            } else {
-                                stringResource(Res.string.intro_login_to_listenbrainz)
-                            },
-                        onClick = {
-                            if (listenBrainzLoggedIn) {
-                                viewModel.confirmLogOut(
-                                    confirmLabel = runBlocking { getString(Res.string.log_out_from_listenbrainz) },
-                                ) { viewModel.logOutListenBrainz() }
-                            } else {
-                                viewModel.setAlertData(
-                                    SettingAlertState(
-                                        title = runBlocking { getString(Res.string.listenbrainz_user_token) },
-                                        message = runBlocking { getString(Res.string.listenbrainz_token_message) },
-                                        textField =
-                                            SettingAlertState.TextFieldData(
-                                                label = runBlocking { getString(Res.string.user_token) },
-                                                value = "",
-                                                verifyCodeBlock = {
-                                                    it.isNotBlank() to runBlocking { getString(Res.string.listenbrainz_token_empty) }
-                                                },
-                                            ),
-                                        confirm =
-                                            runBlocking { getString(Res.string.save) } to { state ->
-                                                viewModel.saveListenBrainzToken(state.textField?.value.orEmpty())
-                                            },
-                                        dismiss = runBlocking { getString(Res.string.cancel) },
-                                    ),
-                                )
-                            }
-                        },
-                    )
-                    SettingItem(
-                        title = stringResource(Res.string.enable_scrobbling),
-                        subtitle = stringResource(Res.string.listenbrainz_scrobbling_info),
-                        switch = (listenBrainzScrobbleEnabled to { viewModel.setListenBrainzScrobbleEnabled(it) }),
-                        isEnable = listenBrainzLoggedIn,
-                    )
-                }
-            }
-            item(key = "sponsor_block") {
-                SettingGroup(
-                    title = stringResource(Res.string.sponsorBlock),
-                    // The project's note sits under the card, where a grouped list keeps its explanations.
-                    footer = {
-                        val beforeUrl = stringResource(Res.string.sponsor_block_intro).substringBefore("https://sponsor.ajay.app/")
-                        val afterUrl = stringResource(Res.string.sponsor_block_intro).substringAfter("https://sponsor.ajay.app/")
-                        Text(
-                            buildAnnotatedString {
-                                append(beforeUrl)
-                                withLink(
-                                    LinkAnnotation.Url(
-                                        "https://sponsor.ajay.app/",
-                                        TextLinkStyles(style = SpanStyle(color = MaterialTheme.colorScheme.primary)),
-                                    ),
-                                ) {
-                                    append("https://sponsor.ajay.app/")
-                                }
-                                append(afterUrl)
-                            },
-                            style = typo().bodySmall,
-                        )
-                    },
-                ) {
-                    SettingItem(
-                        title = stringResource(Res.string.enable_sponsor_block),
-                        subtitle = stringResource(Res.string.skip_sponsor_part_of_video),
-                        switch = (enableSponsorBlock to { viewModel.setSponsorBlockEnabled(it) }),
-                    )
-                    val listName =
-                        SponsorBlockType.toList().map { it.displayString() }
-                    SettingItem(
-                        title = stringResource(Res.string.categories_sponsor_block),
-                        subtitle = stringResource(Res.string.what_segments_will_be_skipped),
-                        onClick = {
-                            viewModel.setAlertData(
-                                SettingAlertState(
-                                    title = runBlocking { getString(Res.string.categories_sponsor_block) },
-                                    multipleSelect =
-                                        SettingAlertState.SelectData(
-                                            listSelect =
-                                                listName
-                                                    .mapIndexed { index, item ->
-                                                        (
-                                                            skipSegments?.contains(
-                                                                SponsorBlockType.toList().getOrNull(index)?.value,
-                                                            ) == true
-                                                        ) to item
-                                                    }.also {
-                                                        Logger.w("SettingScreen", "SettingAlertState: $skipSegments")
-                                                        Logger.w("SettingScreen", "SettingAlertState: $it")
-                                                    },
-                                        ),
-                                    confirm =
-                                        runBlocking { getString(Res.string.save) } to { state ->
-                                            viewModel.setSponsorBlockCategories(
-                                                state.multipleSelect
-                                                    ?.getListSelected()
-                                                    ?.map { selected ->
-                                                        listName.indexOf(selected)
-                                                    }?.mapNotNull { s ->
-                                                        SponsorBlockType.toList().getOrNull(s).let {
-                                                            it?.value
-                                                        }
-                                                    }?.toCollection(ArrayList()) ?: arrayListOf(),
-                                            )
-                                        },
-                                    dismiss = runBlocking { getString(Res.string.cancel) },
-                                ),
-                            )
-                        },
-                        isEnable = enableSponsorBlock,
-                    )
                 }
             }
             if (getPlatform() == Platform.Android || getPlatform() == Platform.iOS) {
@@ -3189,13 +2603,6 @@ fun SettingScreen(
                     SettingItem(
                         title = stringResource(Res.string.author),
                         subtitle = "Aron JB",
-                    )
-                    SettingItem(
-                        title = stringResource(Res.string.third_party_libraries),
-                        subtitle = stringResource(Res.string.description_and_licenses),
-                        onClick = {
-                            showThirdPartyLibraries = true
-                        },
                     )
                 }
             }
@@ -3751,98 +3158,6 @@ fun SettingScreen(
         )
     }
 
-    if (showThirdPartyLibraries) {
-        val libraries by produceLibraries {
-            Res.readBytes("files/aboutlibraries.json").decodeToString()
-        }
-        val lazyListState = rememberLazyListState()
-        val canScrollBackward by remember {
-            derivedStateOf {
-                lazyListState.canScrollBackward
-            }
-        }
-        val sheetState =
-            rememberModalBottomSheetState(
-                skipPartiallyExpanded = true,
-                confirmValueChange = {
-                    !canScrollBackward
-                },
-            )
-        val coroutineScope = rememberCoroutineScope()
-        ModalBottomSheet(
-            modifier =
-                Modifier
-                    .fillMaxHeight(),
-            onDismissRequest = {
-                showThirdPartyLibraries = false
-            },
-            containerColor = MaterialTheme.colorScheme.surface,
-            dragHandle = {},
-            scrimColor = Color.Black.copy(alpha = .5f),
-            sheetState = sheetState,
-            contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
-            shape = RectangleShape,
-        ) {
-            // Capture theme colors here: the ChipColors getters below run outside composition.
-            val surfaceContainerHighestColor = MaterialTheme.colorScheme.surfaceContainerHighest
-            val onSurfaceColor = MaterialTheme.colorScheme.onSurface
-            LibrariesContainer(
-                libraries?.copy(
-                    libraries =
-                        libraries
-                            ?.libraries
-                            ?.distinctBy {
-                                it.name
-                            }?.toImmutableList() ?: emptyList<Library>().toImmutableList(),
-                ),
-                Modifier.fillMaxSize(),
-                lazyListState = lazyListState,
-                contentPadding = innerPadding,
-                colors =
-                    LibraryDefaults.libraryColors(
-                        licenseChipColors =
-                            object : ChipColors {
-                                override val containerColor: Color
-                                    get() = surfaceContainerHighestColor
-                                override val contentColor: Color
-                                    get() = onSurfaceColor
-                            },
-                    ),
-                header = {
-                    item {
-                        TopAppBar(
-                            windowInsets = WindowInsets(0, 0, 0, 0),
-                            title = {
-                                Text(
-                                    text =
-                                        stringResource(
-                                            Res.string.third_party_libraries,
-                                        ),
-                                    style = typo().titleMedium,
-                                )
-                            },
-                            navigationIcon = {
-                                Box(Modifier.padding(horizontal = 5.dp)) {
-                                    RippleIconButton(
-                                        SimpIcons.ArrowBackIosNew,
-                                        Modifier
-                                            .size(32.dp),
-                                        true,
-                                        tint = MaterialTheme.colorScheme.onSurface,
-                                    ) {
-                                        coroutineScope.launch {
-                                            sheetState.hide()
-                                            showThirdPartyLibraries = false
-                                        }
-                                    }
-                                }
-                            },
-                        )
-                    }
-                },
-            )
-        }
-    }
 
     // The pinned copy of the toolbar, frosted: the frost waits for the Devices group to go under it,
     // because an always-on frost dimmed the glow behind the bar into a black band, which is exactly

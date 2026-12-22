@@ -200,7 +200,7 @@ fun App(
     LaunchedEffect(Unit) {
         viewModel.applyKanyonFirstLaunchDefaults()
     }
-    val themeMode by viewModel.getThemeMode().collectAsStateWithLifecycle(DataStoreManager.THEME_MODE_AMOLED)
+    val themeMode by viewModel.getThemeMode().collectAsStateWithLifecycle(DataStoreManager.THEME_MODE_DARK)
     val themeColorSource by viewModel.getThemeColorSource().collectAsStateWithLifecycle(DataStoreManager.THEME_COLOR_DEFAULT)
     val customThemeColorHex by viewModel.getCustomThemeColor().collectAsStateWithLifecycle(DataStoreManager.DEFAULT_THEME_COLOR_HEX)
     val isOfficialBuild by viewModel.isOfficialBuild.collectAsStateWithLifecycle()
@@ -620,24 +620,22 @@ fun App(
                         // On phones both materials go through the folding bar, which draws the mini player
                         // itself. Desktop has no folding bar, glass or not: it keeps the always-open flat bar
                         // under its own mini player.
-                        val useFoldingBar = getPlatform() == Platform.Android || getPlatform() == Platform.iOS
-                        Column {
+                        val useFoldingBar = false
+                        Column(
+                            Modifier
+                                .fillMaxWidth(),
+                        ) {
                             AnimatedVisibility(
-                                isShowMiniPlayer && !useFoldingBar,
+                                isShowMiniPlayer,
                                 enter = fadeIn() + slideInHorizontally(),
                                 exit = fadeOut(),
                             ) {
                                 MiniPlayer(
                                     Modifier
-                                        // 56dp card + the 4dp gap below.
                                         .height(60.dp)
                                         .fillMaxWidth()
-                                        .padding(
-                                            // The bottom bar's own 16dp, so both edges line up.
-                                            horizontal = 16.dp,
-                                        ).padding(
-                                            bottom = 4.dp,
-                                        ),
+                                        .padding(horizontal = 8.dp)
+                                        .padding(bottom = 4.dp),
                                     backdrop = backdrop,
                                     navController = navController,
                                     onClick = {
@@ -679,13 +677,7 @@ fun App(
                 Box(
                     Modifier
                         .fillMaxSize()
-                        .then(
-                            if (isLiquidGlassEnabled == TRUE && !isTablet) {
-                                Modifier.layerBackdrop(backdrop)
-                            } else {
-                                Modifier
-                            },
-                        ),
+                        .then(Modifier),
                 ) {
                     val tabletMiniPlayer: @Composable (Modifier) -> Unit = { modifier ->
                         // Out of the tree at once when the window turns phone-sized, with no exit animation: the
