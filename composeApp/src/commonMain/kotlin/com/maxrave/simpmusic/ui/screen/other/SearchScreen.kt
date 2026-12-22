@@ -693,7 +693,7 @@ fun SearchScreen(
                                     SimpMusicChartButton(
                                         modifier = Modifier.padding(top = 10.dp),
                                     ) {
-                                        uriHandler.openUri("https://chart.simpmusic.org")
+                                        // Upstream chart.simpmusic.org link removed for Kanyon Play independence.
                                     }
                                 }
                             }

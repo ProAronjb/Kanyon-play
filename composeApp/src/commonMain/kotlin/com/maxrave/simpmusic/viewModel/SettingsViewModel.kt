@@ -253,7 +253,7 @@ class SettingsViewModel(
     private var _enableLiquidGlass: MutableStateFlow<Boolean> = MutableStateFlow(false)
     val enableLiquidGlass: StateFlow<Boolean> = _enableLiquidGlass
 
-    private val _titleMarquee = MutableStateFlow(true)
+    private val _titleMarquee = MutableStateFlow(false)
     val titleMarquee: StateFlow<Boolean> = _titleMarquee
 
     private val _liquidGlassTint = MutableStateFlow(LiquidGlassLook.DEFAULT)
@@ -418,7 +418,7 @@ class SettingsViewModel(
         getUpdateChannel()
         getEnableLiquidGlass()
         viewModelScope.launch {
-            dataStoreManager.getString(TITLE_MARQUEE_KEY).collect { _titleMarquee.value = it != DataStoreManager.FALSE }
+            dataStoreManager.getString(TITLE_MARQUEE_KEY).collect { _titleMarquee.value = it == DataStoreManager.TRUE }
         }
         viewModelScope.launch {
             dataStoreManager.getString(LIQUID_GLASS_TINT_KEY).collect { _liquidGlassTint.value = it.toLiquidGlassTint() }

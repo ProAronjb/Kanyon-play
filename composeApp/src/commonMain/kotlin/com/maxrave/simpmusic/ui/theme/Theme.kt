@@ -156,7 +156,7 @@ fun AppTheme(
     themeColorSource: String = DataStoreManager.THEME_COLOR_DEFAULT,
     customThemeColor: Color? = null,
     liquidGlassEnabled: Boolean = true,
-    titleMarquee: Boolean = true,
+    titleMarquee: Boolean = false,
     systemFont: Boolean = false,
     textSize: TextSize = TextSize.DEFAULT,
     content:

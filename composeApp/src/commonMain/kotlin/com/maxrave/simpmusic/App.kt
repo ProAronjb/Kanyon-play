@@ -181,7 +181,7 @@ fun App(
 
     val isLiquidGlassEnabled by viewModel.getEnableLiquidGlass().collectAsStateWithLifecycle(DataStoreManager.FALSE)
     val liquidGlassActive = false
-    val titleMarquee by viewModel.getTitleMarquee().collectAsStateWithLifecycle(true)
+    val titleMarquee by viewModel.getTitleMarquee().collectAsStateWithLifecycle(false)
     val liquidGlassTint by viewModel.getLiquidGlassTint().collectAsStateWithLifecycle(LiquidGlassLook.DEFAULT)
     // Keyed on the stored value only: the Settings slider writes LiquidGlassLook live while dragged,
     // and an App recomposition meanwhile must not snap it back to what is stored.
@@ -1001,7 +1001,7 @@ fun App(
                                 onClick = {
                                     shouldShowUpdateDialog = false
                                     viewModel.showedUpdateDialog = false
-                                    openUrl("https://simpmusic.org/download")
+                                    openUrl("https://github.com/ProAronjb/Kanyon-play")
                                 },
                             ) {
                                 Text(

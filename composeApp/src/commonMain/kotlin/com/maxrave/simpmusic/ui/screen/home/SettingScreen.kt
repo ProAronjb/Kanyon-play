@@ -1032,7 +1032,6 @@ fun SettingScreen(
                         appIcon?.let { current ->
                             val appIconOptions =
                                 listOf(
-                                    Triple(AppIconStyle.LIQUID_GLASS, stringResource(Res.string.app_icon_liquid_glass), Res.drawable.app_icon_option_liquid_glass),
                                     Triple(AppIconStyle.OLD_SCHOOL, stringResource(Res.string.app_icon_old_school), Res.drawable.app_icon_option_old_school),
                                     Triple(AppIconStyle.MINIMALISM_LIGHT, stringResource(Res.string.app_icon_minimalism_light), Res.drawable.app_icon_option_minimalism_light),
                                     Triple(AppIconStyle.MINIMALISM_DARK, stringResource(Res.string.app_icon_minimalism_dark), Res.drawable.app_icon_option_minimalism_dark),
@@ -1261,26 +1260,6 @@ fun SettingScreen(
                                 smallSubtitle = true,
                                 onClick = { showColorPickerDialog = true },
                             )
-                        }
-                        SettingItem(
-                            title = stringResource(Res.string.enable_liquid_glass_effect),
-                            subtitle = stringResource(Res.string.enable_liquid_glass_effect_description),
-                            smallSubtitle = true,
-                            switch = (enableLiquidGlass to { viewModel.setEnableLiquidGlass(it) }),
-                        )
-                        AnimatedVisibility(
-                            visible =
-                                enableLiquidGlass &&
-                                    settingShown(stringResource(Res.string.liquid_glass_look), stringResource(Res.string.liquid_glass_look_description)),
-                        ) {
-                            Column {
-                                SettingItem(
-                                    title = stringResource(Res.string.liquid_glass_look),
-                                    subtitle = stringResource(Res.string.liquid_glass_look_description),
-                                    smallSubtitle = true,
-                                )
-                                LiquidGlassLookSlider(stored = liquidGlassTint, onCommit = viewModel::setLiquidGlassTint)
-                            }
                         }
                         SettingItem(
                             title = stringResource(Res.string.scroll_long_text),
@@ -3054,21 +3033,8 @@ fun SettingScreen(
                 SettingGroup(
                     title = stringResource(Res.string.backup),
                     footer = {
-                        val beforeUrl = stringResource(Res.string.import_data_intro).substringBefore("https://www.simpmusic.org/tools")
-                        val afterUrl = stringResource(Res.string.import_data_intro).substringAfter("https://www.simpmusic.org/tools")
                         Text(
-                            buildAnnotatedString {
-                                append(beforeUrl)
-                                withLink(
-                                    LinkAnnotation.Url(
-                                        "https://www.simpmusic.org/tools",
-                                        TextLinkStyles(style = SpanStyle(color = MaterialTheme.colorScheme.primary)),
-                                    ),
-                                ) {
-                                    append("https://www.simpmusic.org/tools")
-                                }
-                                append(afterUrl)
-                            },
+                            text = "Import brings in playlists converted from Spotify, Apple Music, or another YouTube Music client in Kanyon Play's playlist format.",
                             style = typo().bodySmall,
                         )
                     },
@@ -3221,94 +3187,8 @@ fun SettingScreen(
                         },
                     )
                     SettingItem(
-                        title = stringResource(Res.string.auto_check_for_update),
-                        subtitle = stringResource(Res.string.auto_check_for_update_description),
-                        switch = (autoCheckUpdate to { viewModel.setAutoCheckUpdate(it) }),
-                    )
-                    // Only builds that can report have the switch: FOSS installs no sink.
-                    if (Telemetry.isAvailable) {
-                        SettingItem(
-                            title = stringResource(Res.string.usage_statistics),
-                            subtitle = stringResource(Res.string.usage_statistics_description),
-                            switch = (usageStatistics to { viewModel.setUsageStatistics(it) }),
-                        )
-                    }
-                    SettingItem(
-                        title = stringResource(Res.string.update_channel),
-                        subtitle =
-                            if (updateChannel == DataStoreManager.FDROID) {
-                                "F-Droid"
-                            } else {
-                                "Kanyon Play GitHub Release"
-                            },
-                        onClick = {
-                            viewModel.setAlertData(
-                                SettingAlertState(
-                                    title = runBlocking { getString(Res.string.update_channel) },
-                                    selectOne =
-                                        SettingAlertState.SelectData(
-                                            listSelect =
-                                                listOf(
-                                                    (updateChannel == DataStoreManager.FDROID) to "F-Droid",
-                                                    (updateChannel == DataStoreManager.GITHUB) to "Kanyon Play GitHub Release",
-                                                ),
-                                        ),
-                                    confirm =
-                                        runBlocking { getString(Res.string.change) } to { state ->
-                                            viewModel.setUpdateChannel(
-                                                when (state.selectOne?.getSelected()) {
-                                                    "F-Droid" -> DataStoreManager.FDROID
-                                                    "Kanyon Play GitHub Release" -> DataStoreManager.GITHUB
-                                                    else -> DataStoreManager.GITHUB
-                                                },
-                                            )
-                                        },
-                                    dismiss = runBlocking { getString(Res.string.cancel) },
-                                ),
-                            )
-                        },
-                    )
-                    SettingItem(
-                        title = stringResource(Res.string.check_for_update),
-                        subtitle = checkForUpdateSubtitle,
-                        onClick = {
-                            sharedViewModel.checkForUpdate()
-                        },
-                    )
-                    SettingItem(
                         title = stringResource(Res.string.author),
-                        subtitle = stringResource(Res.string.maxrave_dev),
-                        onClick = {
-                            uriHandler.openUri("https://github.com/maxrave-dev")
-                        },
-                    )
-                    SettingItem(
-                        title = stringResource(Res.string.follow_me_on_x),
-                        subtitle = "@maxrave_dev",
-                        onClick = {
-                            uriHandler.openUri("https://x.com/maxrave_dev")
-                        },
-                    )
-                    SettingItem(
-                        title = stringResource(Res.string.developer_blog),
-                        subtitle = stringResource(Res.string.developer_blog_tagline),
-                        onClick = {
-                            uriHandler.openUri("https://www.simpmusic.org/blogs")
-                        },
-                    )
-                    if (getPlatform() == Platform.Android || getPlatform() == Platform.iOS) {
-                        SettingItem(
-                            title = stringResource(Res.string.blog_notification_title),
-                            subtitle = stringResource(Res.string.blog_notification_description),
-                            switch = (blogNotificationEnabled to { viewModel.setBlogNotificationEnabled(it) }),
-                        )
-                    }
-                    SettingItem(
-                        title = stringResource(Res.string.buy_me_a_coffee),
-                        subtitle = stringResource(Res.string.donation),
-                        onClick = {
-                            uriHandler.openUri("https://github.com/sponsors/maxrave-dev")
-                        },
+                        subtitle = "Aron JB",
                     )
                     SettingItem(
                         title = stringResource(Res.string.third_party_libraries),

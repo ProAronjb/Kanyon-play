@@ -5,6 +5,7 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -113,78 +114,12 @@ internal fun AppleMusicMeshBackdrop(
     modifier: Modifier = Modifier,
     topHold: Dp = 0.dp,
 ) {
-    // Two meshes rather than one animated colour: what crossfades here is a pair of pictures, and
-    // the outgoing one has to stay drawable until the fade has finished with it.
-    var shown by remember { mutableStateOf(mesh) }
-    var incoming by remember { mutableStateOf<AppleMusicMesh?>(null) }
-    val fade = remember { Animatable(0f) }
-
-    var page by remember { mutableStateOf(IntSize.Zero) }
-    // The blurred page of each mesh in use. One that is missing is drawn as it is, under a live blur.
-    val softPages = remember { mutableStateMapOf<AppleMusicMesh, ImageBitmap>() }
-    val geometry = with(LocalDensity.current) { MeshGeometry(page, seam.toPx(), topHold.toPx(), MESH_BLUR.toPx()) }
-    val latestGeometry by rememberUpdatedState(geometry)
-
-    suspend fun soften(target: AppleMusicMesh) {
-        do {
-            val wanted = latestGeometry
-            if (wanted.page.width < 1 || wanted.page.height < 1) return
-            val soft = withContext(Dispatchers.Default) { runCatching { target.softPage(wanted) }.getOrNull() }
-            if (soft != null) softPages[target] = soft else softPages.remove(target)
-        } while (wanted != latestGeometry)
-    }
-    LaunchedEffect(geometry) {
-        listOfNotNull(shown, incoming).forEach { soften(it) }
-    }
-
-    LaunchedEffect(mesh) {
-        val next = mesh ?: return@LaunchedEffect
-        if (next !in softPages) soften(next)
-        // A change mid-fade: what was fading in has been on screen a while, so it is what the new
-        // one fades FROM. Restarting from the mesh before it would never let a quick skip settle.
-        incoming?.let { shown = it }
-        incoming = null
-        val current = shown
-        if (next === current) return@LaunchedEffect
-        if (current == null) {
-            shown = next
-            return@LaunchedEffect
-        }
-        incoming = next
-        fade.snapTo(0f)
-        fade.animateTo(1f, tween(MESH_FADE_MS, easing = FastOutSlowInEasing))
-        shown = next
-        incoming = null
-        (softPages.keys - next).forEach { softPages.remove(it) }
-    }
-
-    val softened = listOfNotNull(shown, incoming).all { it in softPages }
-    Canvas(
-        modifier =
-            modifier
-                .fillMaxSize()
-                .onSizeChanged { page = it }
-                // Outside the blur, so it is an opaque floor the blur cannot thin out — the page is a
-                // sheet over the rest of the app and every pixel of it has to be opaque.
-                .background(MeshFallback)
-                // The default edge treatment clamps; Unbounded would fade alpha in from every edge and
-                // let the page underneath show through down the sides.
-                .then(if (softened) Modifier else Modifier.blur(MESH_BLUR)),
-    ) {
-        fun draw(
-            which: AppleMusicMesh,
-            alpha: Float,
-        ) {
-            val soft = softPages[which].takeIf { softened }
-            if (soft != null) drawStretched(soft, alpha) else drawMesh(which, seam.toPx(), topHold.toPx(), alpha)
-        }
-        shown?.let { draw(it, alpha = 1f) }
-        // Read here, not in composition: an Animatable read in a draw lambda only redraws.
-        incoming?.let { draw(it, alpha = fade.value) }
-        // Just enough to keep white text readable over a bright sleeve. The colours are the sleeve's
-        // own, so a sleeve that ends dark should leave a dark page, not a greyed one.
-        drawRect(brush = smoothScrimBrush(from = Color.Black.copy(alpha = 0.06f), to = Color.Black.copy(alpha = 0.30f)))
-    }
+    // Flat OLED #000000 backdrop instead of live blur / mesh canvas for ice-cool 60fps performance.
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(Color.Black),
+    )
 }
 
 /** What a mesh's page is laid out by, in pixels. */

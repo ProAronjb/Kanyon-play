@@ -316,7 +316,7 @@ internal inline fun <reified T> GridLibraryPlaylist(
                                     vertical = 16.dp,
                                 ),
                             onClick = {
-                                uriHandler.openUri("https://chart.simpmusic.org")
+                                // Upstream chart.simpmusic.org link removed for Kanyon Play independence.
                             },
                         )
                     }

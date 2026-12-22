@@ -139,13 +139,13 @@
     <string name="about_us">About us</string>
     <string name="version">Version</string>
     <string name="github">Github</string>
-    <string name="maxrave_dev">maxrave-dev</string>
+    <string name="maxrave_dev">Aron JB</string>
     <string name="follow_me_on_x">Follow me on X</string>
     <string name="buy_me_a_coffee">Buy me a coffee</string>
     <string name="developer_blog">Developer Blog</string>
     <string name="developer_blog_tagline">Read dev notes, tutorials &amp; behind-the-scenes</string>
     <string name="blog_promo_title">Something new from the dev</string>
-    <string name="blog_promo_message">I just launched the Kanyon Play blog at simpmusic.org — sharing the story behind Kanyon Play, music-tech deep dives, and engineering notes. Give it a read if you're curious ✨</string>
+    <string name="blog_promo_message">Kanyon Play by Kanyon Six</string>
     <string name="visit_blog">Visit blog</string>
     <string name="paypal">PayPal</string>
     <string name="title">Title</string>
@@ -318,7 +318,7 @@
     <string name="added_date">Added date</string>
     <string name="credit_app">A clean, high-performance music player built by Kanyon Six.\n\nKanyon Play streams music from YouTube and YouTube Music without ads or tracking, featuring synced lyrics, offline caching, and hardware-adaptive performance.\n\nLicensed under GPL-3.0.</string>
     <string name="issue_tracker">Issue Tracker</string>
-    <string name="copyright" translatable="false">©2023-%1$s Tuan Minh Nguyen Duc (maxrave-dev)</string>
+    <string name="copyright" translatable="false">©%1$s Kanyon Play · Aron JB</string>
     <string name="featured_playlists">Featured Playlists</string>
     <string name="podcasts" translatable="false">Podcasts</string>
     <string name="featured_inArtist">Featured on</string>
@@ -890,7 +890,7 @@
     <string name="audio_output_hdmi">HDMI</string>
     <string name="import_data">Import playlists</string>
     <string name="import_playlists_from_other_apps">Import playlists from another app</string>
-    <string name="import_data_intro">Import brings in playlists converted from Spotify, Apple Music or another YT Music client app, including playlists and albums from a Spotify or Apple Music link.\nConverting tool: https://www.simpmusic.org/tools\nIn Kanyon Play, only playlist files in our own format can be imported</string>
+    <string name="import_data_intro">Import brings in playlists converted from Spotify, Apple Music or another YT Music client app in Kanyon Play's playlist format.</string>
     <string name="import_reading_file">Reading file…</string>
     <string name="import_progress_matching">Finding songs on YouTube Music: %1$d of %2$d</string>
     <string name="import_progress_songs">%1$d of %2$d songs</string>
@@ -898,7 +898,7 @@
     <string name="import_result_not_found">%1$d songs were not found on YouTube Music and were left out.</string>
     <string name="import_result_skipped">%1$d entries were skipped because their song was missing from the file.</string>
     <string name="import_failed">Import failed</string>
-    <string name="import_invalid_file">This file is not a valid Kanyon Play import file. Convert your library at simpmusic.org first.</string>
+    <string name="import_invalid_file">This file is not a valid Kanyon Play import file.</string>
     <string name="analytics">Analytics</string>
     <string name="select_all">Select all</string>
     <string name="n_selected">%1$d selected</string>
@@ -1140,7 +1140,7 @@
     <string name="library_sync_logins_waiting">Waiting for %1$s to accept. Confirm on the computer.</string>
     <string name="library_sync_logins_declined">%1$s didn't accept the sign-ins.</string>
     <string name="modified_build_title">Unofficial app</string>
-    <string name="modified_build_message">You are using an unofficial copy of Kanyon Play that was modified or repackaged by someone else. It cannot be used. Download the official version from simpmusic.org.</string>
+    <string name="modified_build_message">You are using an unofficial copy of Kanyon Play that was modified or repackaged by someone else.</string>
     <string name="taste_title">What's your music taste?</string>
     <string name="taste_invite">Let AI read the last 12 months of your listening and tell you.</string>
     <string name="taste_loading_title">Reading your music taste…</string>

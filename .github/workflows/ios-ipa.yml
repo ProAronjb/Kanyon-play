@@ -89,11 +89,12 @@ jobs:
           echo "LASTFM_SECRET=$LASTFM_SECRET" >> ./local.properties
           echo "DISCORD_CLIENT_ID=$DISCORD_CLIENT_ID" >> ./local.properties
 
-      # Built here rather than by Xcode's build phase (SKIP_KOTLIN_BUILD below), so the heap can be set
-      # for this runner. Debug linking skips LLVM's slow whole-program Release optimization pass.
-      - name: Build Kotlin framework (Debug)
+      # Built here rather than by Xcode's build phase (SKIP_KOTLIN_BUILD below), so the heap and
+      # release binary cache can be set for this runner.
+      - name: Build Kotlin framework (Release)
         run: >-
-          python3 scripts/build-ios-framework.py :iosFramework:linkDebugFrameworkIosArm64
+          python3 scripts/build-ios-framework.py :iosFramework:linkReleaseFrameworkIosArm64
+          -Pkotlin.native.binary.enableReleaseBinaryCache=true
           "-Dorg.gradle.jvmargs=-Xmx4g -XX:+UseParallelGC"
           --max-workers=2
 
@@ -102,7 +103,7 @@ jobs:
           xcodebuild archive \
             -project iosApp/SimpMusic.xcodeproj \
             -scheme SimpMusic \
-            -configuration Debug \
+            -configuration Release \
             -destination 'generic/platform=iOS' \
             -archivePath build/ios/SimpMusic.xcarchive \
             CODE_SIGNING_ALLOWED=NO \
@@ -127,7 +128,7 @@ jobs:
           # already carries entitlements; without them, installing over an Xcode build is rejected.
           signed="build/ios/Payload/$(basename "$app")"
           mkdir -p "$signed/Frameworks"
-          for fw in iosFramework/build/bin/iosArm64/debugFramework/*.framework; do
+          for fw in iosFramework/build/bin/iosArm64/releaseFramework/*.framework; do
             [ -d "$fw" ] || continue
             fw_name="$(basename "$fw")"
             fw_bin="$fw/${fw_name%.framework}"

@@ -1600,16 +1600,18 @@ class SharedViewModel(
     }
 
     fun applyKanyonFirstLaunchDefaults() {
-        if (KanyonPreferences.getBoolean("kanyon_defaults_applied_v2", false)) return
+        if (KanyonPreferences.getBoolean("kanyon_defaults_applied_v3", false)) return
         viewModelScope.launch {
             dataStoreManager.setThemeMode(DataStoreManager.THEME_MODE_AMOLED)
             dataStoreManager.setNowPlayingStyle(DataStoreManager.NOW_PLAYING_STYLE_APPLE_MUSIC)
             dataStoreManager.setEnableLiquidGlass(false)
             dataStoreManager.setBlogNotificationEnabled(false)
+            dataStoreManager.putString(TITLE_MARQUEE_KEY, DataStoreManager.FALSE)
             dataStoreManager.putString(ANIMATED_LYRICS_BACKGROUND_KEY, DataStoreManager.FALSE)
             dataStoreManager.putString(LYRICS_BACKGROUND_PULSE_KEY, DataStoreManager.FALSE)
             KanyonPreferences.putBoolean("kanyon_defaults_applied", true)
             KanyonPreferences.putBoolean("kanyon_defaults_applied_v2", true)
+            KanyonPreferences.putBoolean("kanyon_defaults_applied_v3", true)
         }
     }
 
@@ -2271,7 +2273,7 @@ class SharedViewModel(
     fun getEnableLiquidGlass() = dataStoreManager.enableLiquidGlass
 
     /** "Scroll long text": on unless the user turned it off, so a fresh install keeps scrolling. */
-    fun getTitleMarquee(): Flow<Boolean> = dataStoreManager.getString(TITLE_MARQUEE_KEY).map { it != DataStoreManager.FALSE }
+    fun getTitleMarquee(): Flow<Boolean> = dataStoreManager.getString(TITLE_MARQUEE_KEY).map { it == DataStoreManager.TRUE }
 
     /** "Liquid glass look": the middle of the slider until the user moves it. */
     fun getLiquidGlassTint(): Flow<Float> = dataStoreManager.getString(LIQUID_GLASS_TINT_KEY).map { it.toLiquidGlassTint() }

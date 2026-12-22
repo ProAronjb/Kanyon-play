@@ -104,7 +104,9 @@ object DevicePerformanceManager {
     }
 
     private fun loadOverride(): PerformanceOverride =
-        PerformanceOverride.fromKey(KanyonPreferences.getString(KEY_OVERRIDE))
+        PerformanceOverride.fromKey(
+            KanyonPreferences.getString(KEY_OVERRIDE, PerformanceOverride.LOW_END.key),
+        )
 
     private fun classifyHardware(info: HardwareInfo): HardwareTier {
         if (info.isLowRamFlag) return HardwareTier.LOW_TIER

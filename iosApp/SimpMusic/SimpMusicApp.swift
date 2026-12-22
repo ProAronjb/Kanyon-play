@@ -1,10 +1,18 @@
 import SwiftUI
+import AVFAudio
 import WebKit
 import ComposeApp
 
 final class AppDelegate: NSObject, UIApplicationDelegate {
     func application(_ application: UIApplication,
                      didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+        // Configure AVAudioSession once cleanly at launch for uninterrupted background playback.
+        do {
+            let session = AVAudioSession.sharedInstance()
+            try session.setCategory(.playback, mode: .default)
+        } catch {
+            // Non-fatal on launch; AvPlayerAdapter retries when playback starts.
+        }
         GoogleCastBridge.setUp()
         IosAppHooksKt.iosSetMetricsBridge(bridge: NoOpMetricsBridge())
         IosAppHooksKt.iosSetWebViewLinkBridge(bridge: InAppWebViewLinkBridge())

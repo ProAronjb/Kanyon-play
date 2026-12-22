@@ -31,10 +31,11 @@ workflows:
           } > ./local.properties
           xcodebuild -version
 
-      - name: Build Kotlin framework (Debug)
+      - name: Build Kotlin framework (Release)
         script: |
           set -euo pipefail
-          python3 scripts/build-ios-framework.py :iosFramework:linkDebugFrameworkIosArm64 \
+          python3 scripts/build-ios-framework.py :iosFramework:linkReleaseFrameworkIosArm64 \
+            -Pkotlin.native.binary.enableReleaseBinaryCache=true \
             "-Dorg.gradle.jvmargs=-Xmx4g -XX:+UseParallelGC" \
             --max-workers=2
 
@@ -44,7 +45,7 @@ workflows:
           xcodebuild archive \
             -project iosApp/SimpMusic.xcodeproj \
             -scheme SimpMusic \
-            -configuration Debug \
+            -configuration Release \
             -destination 'generic/platform=iOS' \
             -archivePath build/ios/SimpMusic.xcarchive \
             CODE_SIGNING_ALLOWED=NO \
@@ -65,7 +66,7 @@ workflows:
           cp -R "$app" build/ios/Payload/
           signed="build/ios/Payload/$(basename "$app")"
           mkdir -p "$signed/Frameworks"
-          for fw in iosFramework/build/bin/iosArm64/debugFramework/*.framework; do
+          for fw in iosFramework/build/bin/iosArm64/releaseFramework/*.framework; do
             [ -d "$fw" ] || continue
             fw_name="$(basename "$fw")"
             fw_bin="$fw/${fw_name%.framework}"
