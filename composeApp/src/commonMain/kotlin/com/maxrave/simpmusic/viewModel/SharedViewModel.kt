@@ -1583,51 +1583,9 @@ class SharedViewModel(
     val updateResponse: StateFlow<UpdateData?> = _updateResponse
 
     fun checkForUpdate() {
-        // Raised before the coroutine starts, so Home's launch banner, which reads it right after
-        // startup, can never miss a check that is already under way but not yet marked.
-        _isCheckingUpdate.value = true
-        viewModelScope.launch {
-            val updateChannel = dataStoreManager.updateChannel.first()
-            dataStoreManager.putString(
-                "CheckForUpdateAt",
-                com.maxrave.simpmusic.extension.currentTimeMillisNow().toString(),
-            )
-            if (updateChannel == DataStoreManager.GITHUB) {
-                updateRepository.checkForGithubReleaseUpdate().collectLatest { response ->
-                    val data = response.data
-                    when (response) {
-                        is Resource.Success if (data != null) -> {
-                            _updateResponse.value = data
-                            showedUpdateDialog = true
-                        }
-
-                        else -> {
-                            log("Check for update error: ${response.message}", LogLevel.WARN)
-                        }
-                    }
-                    _isCheckingUpdate.value = false
-                }
-            } else if (updateChannel == DataStoreManager.FDROID) {
-                updateRepository.checkForFdroidUpdate().collectLatest { response ->
-                    val data = response.data
-                    when (response) {
-                        is Resource.Success if (data != null) -> {
-                            _updateResponse.value = data
-                            showedUpdateDialog = true
-                        }
-
-                        else -> {
-                            log("Check for update error: ${response.message}", LogLevel.WARN)
-                        }
-                    }
-                    _isCheckingUpdate.value = false
-                }
-            }
-        }.invokeOnCompletion {
-            // Also for a channel neither branch handles, and for a check that throws: the launch
-            // banner waits for this flag, so it must never stay raised.
-            _isCheckingUpdate.value = false
-        }
+        // Upstream update checking disabled for Kanyon Play.
+        _isCheckingUpdate.value = false
+        _updateResponse.value = null
     }
 
     /**
@@ -1642,11 +1600,16 @@ class SharedViewModel(
     }
 
     fun applyKanyonFirstLaunchDefaults() {
-        if (KanyonPreferences.getBoolean("kanyon_defaults_applied", false)) return
+        if (KanyonPreferences.getBoolean("kanyon_defaults_applied_v2", false)) return
         viewModelScope.launch {
             dataStoreManager.setThemeMode(DataStoreManager.THEME_MODE_AMOLED)
             dataStoreManager.setNowPlayingStyle(DataStoreManager.NOW_PLAYING_STYLE_APPLE_MUSIC)
+            dataStoreManager.setEnableLiquidGlass(false)
+            dataStoreManager.setBlogNotificationEnabled(false)
+            dataStoreManager.putString(ANIMATED_LYRICS_BACKGROUND_KEY, DataStoreManager.FALSE)
+            dataStoreManager.putString(LYRICS_BACKGROUND_PULSE_KEY, DataStoreManager.FALSE)
             KanyonPreferences.putBoolean("kanyon_defaults_applied", true)
+            KanyonPreferences.putBoolean("kanyon_defaults_applied_v2", true)
         }
     }
 

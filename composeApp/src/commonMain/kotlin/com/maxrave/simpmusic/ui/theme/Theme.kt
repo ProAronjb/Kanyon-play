@@ -223,7 +223,7 @@ fun AppTheme(
                     LocalForcedDarkColorScheme provides forcedDarkScheme,
                     LocalAppColorScheme provides colorScheme,
                     LocalAppIsDark provides isDark,
-                    LocalLiquidGlassEnabled provides liquidGlassEnabled,
+                    LocalLiquidGlassEnabled provides false,
                     LocalTitleMarquee provides titleMarquee,
                     LocalIsAmoled provides isAmoled,
                     content = content,

@@ -188,7 +188,8 @@ fun MiniPlayer(
     // Glass needs both the luminance sampling loop that drives it and the theme-following text
     // colour; without the loop the glass sits at luminance 0, a 2dp blur and a 0.12 darken, which
     // reads as a smear. The setting governs the Android card and the Desktop capsule alike.
-    val useGlassSurface = isLiquidGlassEnabled == DataStoreManager.TRUE
+    // Liquid glass disabled for crisp solid OLED 60fps mini-player performance.
+    val useGlassSurface = false
     val luminance = rememberGlassLuminance(layer, enabled = useGlassSurface && isVisible)
 
     val isDarkTheme = LocalIsDarkTheme.current

@@ -180,6 +180,7 @@ fun App(
     val showNotificationPermissionDialog by viewModel.showNotificationPermissionDialog.collectAsStateWithLifecycle()
 
     val isLiquidGlassEnabled by viewModel.getEnableLiquidGlass().collectAsStateWithLifecycle(DataStoreManager.FALSE)
+    val liquidGlassActive = false
     val titleMarquee by viewModel.getTitleMarquee().collectAsStateWithLifecycle(true)
     val liquidGlassTint by viewModel.getLiquidGlassTint().collectAsStateWithLifecycle(LiquidGlassLook.DEFAULT)
     // Keyed on the stored value only: the Settings slider writes LiquidGlassLook live while dragged,
@@ -569,8 +570,8 @@ fun App(
         themeMode = themeMode,
         themeColorSource = themeColorSource,
         customThemeColor = parseThemeColorHex(customThemeColorHex),
-        // The setting governs Desktop too, the same as Android: off, every glass surface draws flat.
-        liquidGlassEnabled = (isLiquidGlassEnabled == TRUE) && performanceProfile.enableBlur,
+        // Liquid glass shader disabled for 60fps OLED performance.
+        liquidGlassEnabled = liquidGlassActive,
         titleMarquee = titleMarquee,
         systemFont = systemFont,
         textSize = textSize,
@@ -657,7 +658,7 @@ fun App(
                                     isScrolledToTop = isScrolledToTop,
                                     showAnalyticsTab = showAnalyticsTab,
                                     showMixForYouTab = showMixForYouTab,
-                                    liquidGlass = (isLiquidGlassEnabled == TRUE) && performanceProfile.enableBlur,
+                                    liquidGlass = liquidGlassActive,
                                 ) { klass ->
                                     viewModel.reloadDestination(klass)
                                 }

@@ -20,6 +20,10 @@ import com.maxrave.domain.data.model.streams.TimeLine
 import com.maxrave.domain.manager.DataStoreManager
 import kotlinx.coroutines.delay
 import org.koin.compose.koinInject
+import platform.AVFAudio.AVAudioSession
+import platform.AVFAudio.AVAudioSessionCategoryPlayback
+import platform.AVFAudio.AVAudioSessionModeDefault
+import platform.AVFAudio.setActive
 import platform.AVFoundation.*
 import platform.AVKit.AVPlayerViewController
 import platform.CoreMedia.CMTimeMakeWithSeconds
@@ -37,6 +41,9 @@ actual fun MediaPlayerView(url: String, modifier: Modifier, cropToBounds: Boolea
             // The clip stays on this screen: with AirPlay picked it would otherwise take over the receiver's
             // screen, and closing it there ends the AirPlay route the song is playing on.
             allowsExternalPlayback = false
+            automaticallyWaitsToMinimizeStalling = true
+            currentItem?.preferredForwardBufferDuration = 30.0
+            currentItem?.canUseNetworkResourcesForLiveStreamingWhilePaused = true
         }
     }
     val controller = remember(player) { AVPlayerViewController().apply {
@@ -95,6 +102,21 @@ actual fun MediaPlayerViewWithSubtitle(modifier: Modifier, playerName: String, s
     mainTextStyle: TextStyle, translatedTextStyle: TextStyle) {
     // Follows the deck a crossfade hands over to.
     val player by koinInject<AvPlayerAdapter>().currentPlayer.collectAsState()
+    LaunchedEffect(player) {
+        runCatching {
+            val session = AVAudioSession.sharedInstance()
+            session.setCategory(
+                category = AVAudioSessionCategoryPlayback,
+                mode = AVAudioSessionModeDefault,
+                options = 0uL,
+                error = null,
+            )
+            session.setActive(true, error = null)
+        }
+        player.automaticallyWaitsToMinimizeStalling = true
+        player.currentItem?.preferredForwardBufferDuration = 30.0
+        player.currentItem?.canUseNetworkResourcesForLiveStreamingWhilePaused = true
+    }
     val offset by koinInject<DataStoreManager>().lyricsOffsetMs.collectAsState(0)
     val controller = remember(player) { AVPlayerViewController().apply {
         this.player = player

@@ -51,10 +51,8 @@ import kotlin.math.sin
  */
 @Composable
 internal fun rememberAnimatedLyricsBackground(): Boolean {
-    val dataStoreManager = koinInject<DataStoreManager>()
-    val setting by remember(dataStoreManager) { dataStoreManager.getString(ANIMATED_LYRICS_BACKGROUND_KEY) }
-        .collectAsStateWithLifecycle(null)
-    return setting == DataStoreManager.TRUE && isLyricsBlurSupported()
+    // Disabled for zero GPU blur overhead and 60fps lyrics scrolling on OLED devices.
+    return false
 }
 
 /**

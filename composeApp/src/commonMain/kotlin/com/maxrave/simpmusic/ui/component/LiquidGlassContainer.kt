@@ -90,29 +90,16 @@ fun Modifier.liquidGlass(
     // sites across Album/Playlist/Artist/LocalPlaylist/Analytics ever read the setting themselves:
     // the flag used to reach only the nav bar and the MiniPlayer, which branch before composing
     // glass at all. Desktop never takes this path — AppTheme provides true there unconditionally.
-    val performanceProfile = LocalPerformanceProfile.current
-    if (!LocalLiquidGlassEnabled.current || !performanceProfile.enableBlur) {
-        val fallbackColor =
-            if (!performanceProfile.enableBlur) {
-                performanceProfile.lowTierTranslucentSurface
-            } else {
-                MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.8f)
-            }
-        return this
-            .clip(shape)
-            .background(fallbackColor)
-    }
-    val isDark = LocalIsDarkTheme.current
-    val interaction = rememberGlassInteraction()
-    return this.drawInteractiveGlass(
-        isDark = isDark,
-        backdrop = backdrop,
-        layer = null,
-        luminance = { 0.5f },
-        shape = shape,
-        interaction = if (interactive) interaction else null,
-        highlight = highlight,
-    )
+    // Solid opaque OLED surface instead of real-time Kyant backdrop / RuntimeShader blur.
+    val fallbackColor =
+        if (LocalIsDarkTheme.current) {
+            Color(0xFF121212)
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerHighest
+        }
+    return this
+        .clip(shape)
+        .background(fallbackColor)
 }
 
 /**

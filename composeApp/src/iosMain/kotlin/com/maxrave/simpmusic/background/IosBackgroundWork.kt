@@ -124,22 +124,8 @@ object IosBackgroundWork {
     }
 
     private suspend fun runDue() {
-        val now = nowMs()
-        val defaults = NSUserDefaults.standardUserDefaults
+        // Upstream SimpMusic blog RSS and release announcement polling disabled in Kanyon Play.
         runCatching { autoBackupIfDue() }.onFailure { Logger.e(TAG, "Auto backup failed: ${it.message}") }
-        if (now - defaults.doubleForKey(RELEASES_KEY).toLong() >= RELEASES_EVERY_MS) {
-            runCatching { checkReleases() }
-                .onSuccess { defaults.setDouble(now.toDouble(), RELEASES_KEY) }
-                .onFailure { Logger.e(TAG, "Release check failed: ${it.message}") }
-        }
-        val dataStore = getKoin().get<DataStoreManager>()
-        if (dataStore.blogNotificationEnabled.first() == DataStoreManager.TRUE &&
-            now - defaults.doubleForKey(BLOG_KEY).toLong() >= BLOG_EVERY_MS
-        ) {
-            runCatching { checkBlog() }
-                .onSuccess { defaults.setDouble(now.toDouble(), BLOG_KEY) }
-                .onFailure { Logger.e(TAG, "Blog check failed: ${it.message}") }
-        }
     }
 
     /** Never throws: a round reports its own problems in the repository's state. */

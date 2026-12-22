@@ -746,17 +746,22 @@ fun barBlurStyle(
     tintAlpha: Float,
 ): HazeBlurStyle =
     HazeBlurStyle {
-        blurRadius(24.dp)
-        backgroundColor(tint)
-        colorEffects(listOf(HazeColorEffect.tint(tint.copy(alpha = tintAlpha))))
+        blurRadius(0.dp)
+        backgroundColor(tint.copy(alpha = 1f))
+        colorEffects(listOf(HazeColorEffect.tint(tint.copy(alpha = 1f))))
         fallbackColorEffect(HazeColorEffect.tint(tint.copy(alpha = 1f)))
     }
 
-/** [HazeMaterials.ultraThin] for the plain top bars, with the same opaque fallback as [barBlurStyle]. */
+/** Solid opaque surface for top bars (replaces real-time HazeMaterials.ultraThin blur for 60fps OLED). */
 @Composable
 fun ultraThinBarStyle(): HazeBlurStyle {
     val surface = MaterialTheme.colorScheme.surface
-    return HazeMaterials.ultraThin(surface).then { fallbackColorEffect(HazeColorEffect.tint(surface)) }
+    return HazeBlurStyle {
+        blurRadius(0.dp)
+        backgroundColor(surface)
+        colorEffects(listOf(HazeColorEffect.tint(surface)))
+        fallbackColorEffect(HazeColorEffect.tint(surface))
+    }
 }
 
 /**
