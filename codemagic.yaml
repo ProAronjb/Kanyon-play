@@ -1,0 +1,114 @@
+workflows:
+  kanyon-play-ios-unsigned:
+    name: Kanyon Play iOS IPA (Unsigned)
+    instance_type: mac_mini_m2
+    max_build_duration: 120
+    # Manual trigger only (no `triggering:` block) to conserve free monthly M2 minutes.
+    environment:
+      xcode: latest
+      java: 21
+    cache:
+      cache_paths:
+        - ~/.konan
+        - ~/.gradle/caches
+        - ~/.gradle/wrapper
+    scripts:
+      - name: Initialize git submodules
+        script: |
+          set -euo pipefail
+          git submodule update --init --recursive
+
+      - name: Prepare build properties
+        script: |
+          set -euo pipefail
+          echo "" >> ./gradle.properties
+          echo "isFullBuild=true" >> ./gradle.properties
+          {
+            echo "SENTRY_DSN_IOS=${SENTRY_DSN_IOS:-}"
+            echo "LASTFM_API_KEY=${LASTFM_API_KEY:-}"
+            echo "LASTFM_SECRET=${LASTFM_SECRET:-}"
+            echo "DISCORD_CLIENT_ID=${DISCORD_CLIENT_ID:-}"
+          } > ./local.properties
+          xcodebuild -version
+
+      - name: Build Kotlin framework (Debug)
+        script: |
+          set -euo pipefail
+          python3 scripts/build-ios-framework.py :iosFramework:linkDebugFrameworkIosArm64 \
+            "-Dorg.gradle.jvmargs=-Xmx4g -XX:+UseParallelGC" \
+            --max-workers=2
+
+      - name: Archive app (unsigned)
+        script: |
+          set -euo pipefail
+          xcodebuild archive \
+            -project iosApp/SimpMusic.xcodeproj \
+            -scheme SimpMusic \
+            -configuration Debug \
+            -destination 'generic/platform=iOS' \
+            -archivePath build/ios/SimpMusic.xcarchive \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            AD_HOC_CODE_SIGNING_ALLOWED=YES \
+            IPHONEOS_DEPLOYMENT_TARGET=15.0 \
+            ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES=YES \
+            SKIP_KOTLIN_BUILD=YES
+
+      - name: Package & verify KanyonPlay-unsigned.ipa
+        script: |
+          set -euo pipefail
+          app=$(find build/ios/SimpMusic.xcarchive/Products/Applications -maxdepth 1 -name '*.app' -type d | head -n 1)
+          test -n "$app" || { echo "No .app in the archive" >&2; exit 1; }
+          name="KanyonPlay-unsigned.ipa"
+          rm -rf build/ios/Payload && mkdir -p build/ios/Payload dist
+          cp -R "$app" build/ios/Payload/
+          signed="build/ios/Payload/$(basename "$app")"
+          mkdir -p "$signed/Frameworks"
+          for fw in iosFramework/build/bin/iosArm64/debugFramework/*.framework; do
+            [ -d "$fw" ] || continue
+            fw_name="$(basename "$fw")"
+            fw_bin="$fw/${fw_name%.framework}"
+            if [ -f "$fw_bin" ] && file "$fw_bin" | grep -q "dynamically linked shared library"; then
+              if [ ! -d "$signed/Frameworks/$fw_name" ]; then
+                cp -R "$fw" "$signed/Frameworks/"
+              fi
+            fi
+          done
+          printf '%s\n' '<?xml version="1.0" encoding="UTF-8"?>' \
+            '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">' \
+            '<plist version="1.0"><dict/></plist>' > build/ios/empty.entitlements
+          for fw in "$signed"/Frameworks/*.framework; do
+            [ -d "$fw" ] || continue
+            codesign --remove-signature "$fw" || true
+            codesign --force --sign - --timestamp=none "$fw"
+          done
+          codesign --force --sign - --timestamp=none --entitlements build/ios/empty.entitlements "$signed"
+          codesign --verify --deep --strict "$signed"
+          echo "=== Verifying Info.plist MinimumOSVersion ==="
+          min_os=$(/usr/libexec/PlistBuddy -c "Print :MinimumOSVersion" "$signed/Info.plist")
+          echo "MinimumOSVersion=$min_os"
+          if [ "$min_os" != "15.0" ]; then
+            echo "ERROR: Expected MinimumOSVersion=15.0, got $min_os" >&2
+            exit 1
+          fi
+          echo "=== Verifying dynamic library linkage (otool -L) ==="
+          check_weak_links() {
+            local bin="$1"
+            otool -L "$bin"
+            otool -L "$bin" | awk -v bin="$bin" '/^[[:space:]]*\/System\/Library\/Frameworks\/(AVRouting|Network|DeviceDiscoveryExtension|ActivityKit|WorkoutKit|GroupActivities|WidgetKit|AppIntents|WeatherKit|MusicKit|TipKit|SwiftData)\.framework\// && !/weak/ { print "ERROR: Strong iOS 16+ framework link in " bin ": " $0 > "/dev/stderr"; bad=1 } END { exit (bad ? 1 : 0) }'
+          }
+          check_weak_links "$signed/SimpMusic"
+          echo "=== Checking _nw_endpoint_get_signature binding (nm -u) ==="
+          (nm -u "$signed/SimpMusic" | grep nw_endpoint_get_signature) || true
+          for fw in "$signed"/Frameworks/*.framework; do
+            [ -d "$fw" ] || continue
+            fw_bin="$fw/$(basename "$fw" .framework)"
+            if [ -f "$fw_bin" ]; then
+              check_weak_links "$fw_bin"
+            fi
+          done
+          (cd build/ios && zip -qry "../../dist/$name" Payload)
+          unzip -tq "dist/$name"
+    artifacts:
+      - dist/KanyonPlay-unsigned.ipa
