@@ -32,8 +32,13 @@ struct SimpMusicApp: App {
                     Color(red: 0x12 / 255.0, green: 0x12 / 255.0, blue: 0x12 / 255.0)
                         .ignoresSafeArea()
                 } else if appState.isYouTubeLoggedIn {
-                    ContentView()
-                        .environmentObject(appState)
+                    if appState.onboardingCompleted {
+                        ContentView()
+                            .environmentObject(appState)
+                    } else {
+                        OnboardingView()
+                            .environmentObject(appState)
+                    }
                 } else {
                     AuthGateView { cookie in
                         appState.handleYouTubeLogin(cookie: cookie)

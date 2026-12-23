@@ -52,11 +52,40 @@ struct ContentView: View {
                     .padding(.bottom, 68)
                 }
             }
+            if state.showProfileDrawer {
+                ProfileDrawerView {
+                    state.showProfileDrawer = false
+                }
+            }
         }
         .fullScreenCover(isPresented: $state.showNowPlaying) {
             NowPlayingSheet()
                 .environmentObject(state)
                 .preferredColorScheme(state.themeMode.colorScheme)
+        }
+        .fullScreenCover(isPresented: Binding(
+            get: { state.activeArtistId != nil },
+            set: { if !$0 { state.activeArtistId = nil } }
+        )) {
+            if let channelId = state.activeArtistId {
+                ArtistDetailView(channelId: channelId)
+                    .environmentObject(state)
+                    .preferredColorScheme(.dark)
+            }
+        }
+        .fullScreenCover(item: $state.activePlaylist) { item in
+            PlaylistDetailView(item: item)
+                .environmentObject(state)
+                .preferredColorScheme(.dark)
+        }
+        .sheet(isPresented: $state.showProfileView) {
+            ProfileView()
+                .environmentObject(state)
+                .preferredColorScheme(.dark)
+        }
+        .sheet(isPresented: $state.showQueueSheet) {
+            QueueSheet()
+                .environmentObject(state)
         }
         .sheet(isPresented: $state.showSettings) {
             SettingsSheet()

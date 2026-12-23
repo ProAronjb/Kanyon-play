@@ -59,7 +59,7 @@ struct HomeView: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 Button {
-                    state.showSettings = true
+                    state.showProfileDrawer = true
                 } label: {
                     UserAvatarBadge(account: state.account, size: 32)
                 }
@@ -136,6 +136,11 @@ struct HomeView: View {
                                     Menu {
                                         Button(track.isLiked ? "Unlike" : "Like") {
                                             state.toggleLike(for: track)
+                                        }
+                                        if !track.artistId.isEmpty {
+                                            Button("Go to Artist") {
+                                                state.openArtist(channelId: track.artistId)
+                                            }
                                         }
                                         ForEach(state.userPlaylists) { pl in
                                             Button("Add to \(pl.title)") {

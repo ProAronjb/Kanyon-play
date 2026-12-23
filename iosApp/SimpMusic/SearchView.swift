@@ -24,7 +24,7 @@ struct SearchView: View {
             VStack(spacing: 0) {
                 HStack(spacing: 12) {
                     Button {
-                        state.showSettings = true
+                        state.showProfileDrawer = true
                     } label: {
                         UserAvatarBadge(account: state.account, size: 32)
                     }
@@ -203,18 +203,24 @@ struct SearchView: View {
 
                     ForEach(state.searchArtists.prefix(5)) { artist in
                         HStack(spacing: 12) {
-                            CachedAsyncImage(urlString: artist.thumbnailUrl, contentMode: .fill, placeholderIcon: "person.fill")
-                                .frame(width: 52, height: 52)
-                                .clipShape(Circle())
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(artist.name)
-                                    .font(.subheadline.weight(.semibold))
-                                    .foregroundColor(KanyonPalette.primaryText(scheme))
-                                Text("Artist")
-                                    .font(.caption)
-                                    .foregroundColor(KanyonPalette.secondaryText(scheme))
+                            HStack(spacing: 12) {
+                                CachedAsyncImage(urlString: artist.thumbnailUrl, contentMode: .fill, placeholderIcon: "person.fill")
+                                    .frame(width: 52, height: 52)
+                                    .clipShape(Circle())
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(artist.name)
+                                        .font(.subheadline.weight(.semibold))
+                                        .foregroundColor(KanyonPalette.primaryText(scheme))
+                                    Text("Artist")
+                                        .font(.caption)
+                                        .foregroundColor(KanyonPalette.secondaryText(scheme))
+                                }
+                                Spacer()
                             }
-                            Spacer()
+                            .contentShape(Rectangle())
+                            .onTapGesture {
+                                state.openArtist(channelId: artist.id)
+                            }
                             Button {
                                 state.toggleSubscribe(
                                     artistId: artist.id,
@@ -320,26 +326,32 @@ struct SearchView: View {
     }
 
     private func playlistRow(_ item: KanyonPlaylistItem) -> some View {
-        HStack(spacing: 12) {
-            CachedAsyncImage(urlString: item.thumbnailUrl, contentMode: .fill)
-                .frame(width: 52, height: 52)
-                .background(KanyonPalette.surface(scheme))
-                .cornerRadius(4)
-                .clipped()
+        Button {
+            state.openPlaylist(item)
+        } label: {
+            HStack(spacing: 12) {
+                CachedAsyncImage(urlString: item.thumbnailUrl, contentMode: .fill)
+                    .frame(width: 52, height: 52)
+                    .background(KanyonPalette.surface(scheme))
+                    .cornerRadius(4)
+                    .clipped()
 
-            VStack(alignment: .leading, spacing: 3) {
-                Text(item.title)
-                    .font(.subheadline.weight(.medium))
-                    .foregroundColor(KanyonPalette.primaryText(scheme))
-                    .lineLimit(1)
-                Text("\(item.isAlbum ? "Album" : "Playlist") · \(item.author)")
-                    .font(.caption)
-                    .foregroundColor(KanyonPalette.secondaryText(scheme))
-                    .lineLimit(1)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(item.title)
+                        .font(.subheadline.weight(.medium))
+                        .foregroundColor(KanyonPalette.primaryText(scheme))
+                        .lineLimit(1)
+                    Text("\(item.isAlbum ? "Album" : "Playlist") · \(item.author)")
+                        .font(.caption)
+                        .foregroundColor(KanyonPalette.secondaryText(scheme))
+                        .lineLimit(1)
+                }
+                Spacer()
             }
-            Spacer()
+            .padding(.horizontal, 16)
+            .padding(.vertical, 4)
+            .contentShape(Rectangle())
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 4)
+        .buttonStyle(.plain)
     }
 }

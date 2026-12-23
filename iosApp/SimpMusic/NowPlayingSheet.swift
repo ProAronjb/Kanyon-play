@@ -51,6 +51,11 @@ struct NowPlayingSheet: View {
                                 Button(track.isLiked ? "Unlike" : "Like") {
                                     state.toggleLike(for: track)
                                 }
+                                if !track.artistId.isEmpty {
+                                    Button("Go to Artist") {
+                                        state.openArtist(channelId: track.artistId)
+                                    }
+                                }
                                 ForEach(state.userPlaylists) { pl in
                                     Button("Add to \(pl.title)") {
                                         state.addTrack(track, toPlaylist: pl.id)
@@ -200,7 +205,7 @@ struct NowPlayingSheet: View {
                             .padding(.trailing, 20)
 
                             Button {
-                                // Queue drawer in Pass 2
+                                state.showQueueSheet = true
                             } label: {
                                 Image(systemName: "text.line.first.and.arrowtriangle.forward")
                                     .font(.system(size: 18))
@@ -380,6 +385,10 @@ struct NowPlayingSheet: View {
         .background(KanyonPalette.darkSurface)
         .cornerRadius(14)
         .padding(.horizontal, 16)
+        .contentShape(Rectangle())
+        .onTapGesture {
+            state.openArtist(channelId: artist.id)
+        }
     }
 
     private func creditsCard(track: KanyonTrackItem) -> some View {
@@ -427,6 +436,12 @@ struct NowPlayingSheet: View {
         .background(KanyonPalette.darkSurface)
         .cornerRadius(14)
         .padding(.horizontal, 16)
+        .contentShape(Rectangle())
+        .onTapGesture {
+            if !track.artistId.isEmpty {
+                state.openArtist(channelId: track.artistId)
+            }
+        }
     }
 
     private func formatTime(_ seconds: Double) -> String {

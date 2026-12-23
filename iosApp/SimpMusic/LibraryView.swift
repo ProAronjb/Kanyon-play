@@ -13,7 +13,7 @@ struct LibraryView: View {
             VStack(spacing: 0) {
                 HStack(spacing: 12) {
                     Button {
-                        state.showSettings = true
+                        state.showProfileDrawer = true
                     } label: {
                         UserAvatarBadge(account: state.account, size: 32)
                     }
@@ -88,21 +88,27 @@ struct LibraryView: View {
 
                         if activeFilter != "Playlists" {
                             ForEach(state.followedArtists) { artist in
-                                HStack(spacing: 12) {
-                                    CachedAsyncImage(urlString: artist.thumbnailUrl, contentMode: .fill, placeholderIcon: "person.fill")
-                                        .frame(width: 58, height: 58)
-                                        .clipShape(Circle())
-                                    VStack(alignment: .leading, spacing: 3) {
-                                        Text(artist.name)
-                                            .font(.subheadline.weight(.semibold))
-                                            .foregroundColor(KanyonPalette.primaryText(scheme))
-                                        Text("Artist")
-                                            .font(.caption)
-                                            .foregroundColor(KanyonPalette.secondaryText(scheme))
+                                Button {
+                                    state.openArtist(channelId: artist.id)
+                                } label: {
+                                    HStack(spacing: 12) {
+                                        CachedAsyncImage(urlString: artist.thumbnailUrl, contentMode: .fill, placeholderIcon: "person.fill")
+                                            .frame(width: 58, height: 58)
+                                            .clipShape(Circle())
+                                        VStack(alignment: .leading, spacing: 3) {
+                                            Text(artist.name)
+                                                .font(.subheadline.weight(.semibold))
+                                                .foregroundColor(KanyonPalette.primaryText(scheme))
+                                            Text("Artist")
+                                                .font(.caption)
+                                                .foregroundColor(KanyonPalette.secondaryText(scheme))
+                                        }
+                                        Spacer()
                                     }
-                                    Spacer()
+                                    .padding(.horizontal, 16)
+                                    .contentShape(Rectangle())
                                 }
-                                .padding(.horizontal, 16)
+                                .buttonStyle(.plain)
                             }
 
                             Button {
@@ -156,9 +162,7 @@ struct LibraryView: View {
 
     private var likedSongsRow: some View {
         Button {
-            if let first = state.likedSongs.first {
-                state.playTrack(first, in: state.likedSongs, sourceLabel: "Liked Songs")
-            }
+            state.openLikedSongs()
         } label: {
             HStack(spacing: 12) {
                 ZStack {
@@ -194,25 +198,31 @@ struct LibraryView: View {
     }
 
     private func playlistRow(_ pl: KanyonPlaylistItem) -> some View {
-        HStack(spacing: 12) {
-            CachedAsyncImage(urlString: pl.thumbnailUrl, contentMode: .fill)
-                .frame(width: 58, height: 58)
-                .background(KanyonPalette.surface(scheme))
-                .cornerRadius(4)
-                .clipped()
+        Button {
+            state.openPlaylist(pl)
+        } label: {
+            HStack(spacing: 12) {
+                CachedAsyncImage(urlString: pl.thumbnailUrl, contentMode: .fill)
+                    .frame(width: 58, height: 58)
+                    .background(KanyonPalette.surface(scheme))
+                    .cornerRadius(4)
+                    .clipped()
 
-            VStack(alignment: .leading, spacing: 3) {
-                Text(pl.title)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundColor(KanyonPalette.primaryText(scheme))
-                    .lineLimit(1)
-                Text("Playlist · \(pl.author)")
-                    .font(.caption)
-                    .foregroundColor(KanyonPalette.secondaryText(scheme))
-                    .lineLimit(1)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(pl.title)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundColor(KanyonPalette.primaryText(scheme))
+                        .lineLimit(1)
+                    Text("Playlist · \(pl.author)")
+                        .font(.caption)
+                        .foregroundColor(KanyonPalette.secondaryText(scheme))
+                        .lineLimit(1)
+                }
+                Spacer()
             }
-            Spacer()
+            .padding(.horizontal, 16)
+            .contentShape(Rectangle())
         }
-        .padding(.horizontal, 16)
+        .buttonStyle(.plain)
     }
 }

@@ -127,6 +127,15 @@ struct KanyonPlaylistItem: Identifiable, Equatable, Sendable {
     let itemCount: String
     let isAlbum: Bool
 
+    nonisolated init(id: String, title: String, author: String, thumbnailUrl: String, itemCount: String, isAlbum: Bool) {
+        self.id = id
+        self.title = title
+        self.author = author
+        self.thumbnailUrl = thumbnailUrl
+        self.itemCount = itemCount
+        self.isAlbum = isAlbum
+    }
+
     nonisolated init(from k: KanyonPlaylist) {
         self.id = k.browseId
         self.title = k.title
@@ -265,7 +274,15 @@ final class AppState: ObservableObject {
     @Published var showCreatePlaylistDialog = false
     @Published var showNowPlaying = false
     @Published var showSettings = false
+    @Published var showProfileDrawer = false
+    @Published var showProfileView = false
+    @Published var showQueueSheet = false
     @Published var focusSearchForArtists = false
+    @Published var activeArtistId: String?
+    @Published var activePlaylist: KanyonPlaylistItem?
+    @Published var onboardingCompleted: Bool {
+        didSet { UserDefaults.standard.set(onboardingCompleted, forKey: "kanyon.onboardingCompleted") }
+    }
 
     @Published var authChecked = false
     @Published var isYouTubeLoggedIn = false
@@ -318,8 +335,74 @@ final class AppState: ObservableObject {
     init() {
         let saved = UserDefaults.standard.string(forKey: "kanyon.themeMode") ?? ThemeMode.dark.rawValue
         self.themeMode = ThemeMode(rawValue: saved) ?? .dark
+        self.onboardingCompleted = UserDefaults.standard.bool(forKey: "kanyon.onboardingCompleted")
         setupRemoteCommands()
         checkAuth()
+    }
+
+    func completeOnboarding() {
+        onboardingCompleted = true
+        loadHome()
+        loadLibrary()
+    }
+
+    func openArtist(channelId: String) {
+        let cleaned = channelId.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !cleaned.isEmpty else { return }
+        showNowPlaying = false
+        showProfileDrawer = false
+        activeArtistId = cleaned
+    }
+
+    func openPlaylist(_ item: KanyonPlaylistItem) {
+        showNowPlaying = false
+        showProfileDrawer = false
+        activePlaylist = item
+    }
+
+    func openLikedSongs() {
+        activePlaylist = KanyonPlaylistItem(
+            id: "__liked__",
+            title: "Liked Songs",
+            author: account?.name ?? "You",
+            thumbnailUrl: "",
+            itemCount: "\(likedSongs.count) songs",
+            isAlbum: false
+        )
+    }
+
+    func jumpToQueueIndex(_ index: Int) {
+        guard queue.indices.contains(index) else { return }
+        currentIndex = index
+        startPlayback(of: queue[index])
+    }
+
+    func removeQueueItem(at offsets: IndexSet) {
+        let currentId = currentTrack?.id
+        queue.remove(atOffsets: offsets)
+        if let currentId, let newIdx = queue.firstIndex(where: { $0.id == currentId }) {
+            currentIndex = newIdx
+        } else if queue.isEmpty {
+            currentIndex = -1
+        }
+    }
+
+    func moveQueueItem(from source: IndexSet, to destination: Int) {
+        let currentId = currentTrack?.id
+        queue.move(fromOffsets: source, toOffset: destination)
+        if let currentId, let newIdx = queue.firstIndex(where: { $0.id == currentId }) {
+            currentIndex = newIdx
+        }
+    }
+
+    func clearUpNext() {
+        guard let current = currentTrack else {
+            queue = []
+            currentIndex = -1
+            return
+        }
+        queue = [current]
+        currentIndex = 0
     }
 
     func setSceneActive(_ active: Bool) {
