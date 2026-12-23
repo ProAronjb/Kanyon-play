@@ -18,7 +18,23 @@ struct TrackColorPalette: Sendable, Equatable {
     var miniPlayerBg: Color { Color(red: miniPlayerRed, green: miniPlayerGreen, blue: miniPlayerBlue) }
     var lyricsCardBg: Color { Color(red: lyricsCardRed, green: lyricsCardGreen, blue: lyricsCardBlue) }
 
-    static let fallback = TrackColorPalette(
+    nonisolated init(
+        gradientTopRed: Double, gradientTopGreen: Double, gradientTopBlue: Double,
+        miniPlayerRed: Double, miniPlayerGreen: Double, miniPlayerBlue: Double,
+        lyricsCardRed: Double, lyricsCardGreen: Double, lyricsCardBlue: Double
+    ) {
+        self.gradientTopRed = gradientTopRed
+        self.gradientTopGreen = gradientTopGreen
+        self.gradientTopBlue = gradientTopBlue
+        self.miniPlayerRed = miniPlayerRed
+        self.miniPlayerGreen = miniPlayerGreen
+        self.miniPlayerBlue = miniPlayerBlue
+        self.lyricsCardRed = lyricsCardRed
+        self.lyricsCardGreen = lyricsCardGreen
+        self.lyricsCardBlue = lyricsCardBlue
+    }
+
+    nonisolated static let fallback = TrackColorPalette(
         gradientTopRed: 0x2A / 255.0, gradientTopGreen: 0x2A / 255.0, gradientTopBlue: 0x2A / 255.0,
         miniPlayerRed: 0x24 / 255.0, miniPlayerGreen: 0x24 / 255.0, miniPlayerBlue: 0x24 / 255.0,
         lyricsCardRed: 0x3A / 255.0, lyricsCardGreen: 0x52 / 255.0, lyricsCardBlue: 0x59 / 255.0
