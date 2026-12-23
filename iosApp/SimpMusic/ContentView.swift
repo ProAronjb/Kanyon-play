@@ -3,27 +3,57 @@ import SwiftUI
 struct ContentView: View {
     @EnvironmentObject private var state: AppState
     @Environment(\.colorScheme) private var scheme
+    @State private var newPlaylistTitle = ""
 
     var body: some View {
-        VStack(spacing: 0) {
-            ZStack {
-                switch state.selectedTab {
-                case .home:
-                    HomeView()
-                case .search:
-                    SearchView()
-                case .library:
-                    LibraryView()
+        ZStack(alignment: .bottom) {
+            VStack(spacing: 0) {
+                ZStack {
+                    switch state.selectedTab {
+                    case .home:
+                        HomeView()
+                    case .search:
+                        SearchView()
+                    case .library:
+                        LibraryView()
+                    }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+                MiniPlayerView()
+
+                SpotifyBottomBar(
+                    selectedTab: $state.selectedTab,
+                    showCreatePopup: $state.showCreatePopup
+                )
+            }
+            .background(KanyonPalette.background(scheme).ignoresSafeArea())
+
+            if state.showCreatePopup {
+                Color.black.opacity(0.45)
+                    .ignoresSafeArea()
+                    .onTapGesture { state.showCreatePopup = false }
+
+                VStack(spacing: 0) {
+                    Spacer()
+                    CreatePopupCard(
+                        onCreatePlaylist: {
+                            state.showCreatePopup = false
+                            newPlaylistTitle = ""
+                            state.showCreatePlaylistDialog = true
+                        },
+                        onAddArtists: {
+                            state.showCreatePopup = false
+                            state.focusSearchForArtists = true
+                            state.selectedTab = .search
+                        }
+                    )
+                    .padding(.horizontal, 12)
+                    .padding(.bottom, 68)
                 }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-
-            MiniPlayerView()
-
-            SolidBottomBar(selectedTab: $state.selectedTab)
         }
-        .background(KanyonPalette.background(scheme).ignoresSafeArea())
-        .sheet(isPresented: $state.showNowPlaying) {
+        .fullScreenCover(isPresented: $state.showNowPlaying) {
             NowPlayingSheet()
                 .environmentObject(state)
                 .preferredColorScheme(state.themeMode.colorScheme)
@@ -33,11 +63,112 @@ struct ContentView: View {
                 .environmentObject(state)
                 .preferredColorScheme(state.themeMode.colorScheme)
         }
+        .sheet(isPresented: $state.showCreatePlaylistDialog) {
+            CreatePlaylistSheet(title: $newPlaylistTitle) { name in
+                state.createPlaylist(title: name) { _ in }
+            }
+            .preferredColorScheme(state.themeMode.colorScheme)
+        }
     }
 }
 
-private struct SolidBottomBar: View {
+private struct CreatePopupCard: View {
+    let onCreatePlaylist: () -> Void
+    let onAddArtists: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            popupRow(
+                icon: "music.note",
+                title: "Playlist",
+                subtitle: "Create a YouTube Music playlist",
+                action: onCreatePlaylist
+            )
+            popupRow(
+                icon: "person.badge.plus",
+                title: "Add artists",
+                subtitle: "Search and follow artists you like",
+                action: onAddArtists
+            )
+        }
+        .padding(14)
+        .background(Color(red: 0x28 / 255.0, green: 0x28 / 255.0, blue: 0x28 / 255.0))
+        .cornerRadius(16)
+    }
+
+    private func popupRow(icon: String, title: String, subtitle: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 14) {
+                Image(systemName: icon)
+                    .font(.system(size: 20, weight: .semibold))
+                    .foregroundColor(.white)
+                    .frame(width: 48, height: 48)
+                    .background(Color(white: 0.25))
+                    .clipShape(Circle())
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                        .font(.headline)
+                        .foregroundColor(.white)
+                    Text(subtitle)
+                        .font(.caption)
+                        .foregroundColor(Color(red: 0xB3 / 255.0, green: 0xB3 / 255.0, blue: 0xB3 / 255.0))
+                }
+                Spacer()
+            }
+            .padding(.vertical, 6)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+private struct CreatePlaylistSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @Binding var title: String
+    let onCreate: (String) -> Void
+
+    var body: some View {
+        NavigationView {
+            VStack(spacing: 16) {
+                Text("Give your playlist a name")
+                    .font(.headline)
+                TextField("Playlist name", text: $title)
+                    .textFieldStyle(.roundedBorder)
+                    .padding(.horizontal)
+                Button {
+                    let cleaned = title.trimmingCharacters(in: .whitespacesAndNewlines)
+                    guard !cleaned.isEmpty else { return }
+                    onCreate(cleaned)
+                    dismiss()
+                } label: {
+                    Text("Create")
+                        .font(.headline)
+                        .foregroundColor(.black)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 12)
+                        .background(KanyonPalette.spotifyGreen)
+                        .cornerRadius(24)
+                }
+                .padding(.horizontal)
+                Spacer()
+            }
+            .padding(.top, 28)
+            .navigationTitle("New Playlist")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .navigationBarLeading) {
+                    Button("Cancel") { dismiss() }
+                }
+            }
+        }
+        .navigationViewStyle(.stack)
+    }
+}
+
+private struct SpotifyBottomBar: View {
     @Binding var selectedTab: KanyonTab
+    @Binding var showCreatePopup: Bool
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
@@ -48,30 +179,82 @@ private struct SolidBottomBar: View {
             HStack(spacing: 0) {
                 tabButton(.home, title: "Home", icon: "house.fill", inactiveIcon: "house")
                 tabButton(.search, title: "Search", icon: "magnifyingglass", inactiveIcon: "magnifyingglass")
-                tabButton(.library, title: "Library", icon: "books.vertical.fill", inactiveIcon: "books.vertical")
+                tabButton(.library, title: "Your Library", icon: "books.vertical.fill", inactiveIcon: "books.vertical")
+                createButton
             }
-            .padding(.top, 8)
+            .padding(.top, 7)
             .padding(.bottom, 6)
             .background(KanyonPalette.background(scheme).ignoresSafeArea(edges: .bottom))
         }
     }
 
     private func tabButton(_ tab: KanyonTab, title: String, icon: String, inactiveIcon: String) -> some View {
-        let isActive = selectedTab == tab
+        let isActive = selectedTab == tab && !showCreatePopup
         return Button {
-            // Instant tab switch (zero crossfade/animation overhead).
+            showCreatePopup = false
             selectedTab = tab
         } label: {
-            VStack(spacing: 4) {
+            VStack(spacing: 3) {
                 Image(systemName: isActive ? icon : inactiveIcon)
                     .font(.system(size: 20, weight: isActive ? .semibold : .regular))
                 Text(title)
-                    .font(.caption2.weight(isActive ? .semibold : .regular))
+                    .font(.system(size: 10, weight: isActive ? .semibold : .regular))
             }
             .foregroundColor(isActive ? KanyonPalette.primaryText(scheme) : KanyonPalette.secondaryText(scheme))
             .frame(maxWidth: .infinity)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+    }
+
+    private var createButton: some View {
+        Button {
+            showCreatePopup.toggle()
+        } label: {
+            if showCreatePopup {
+                ZStack {
+                    Circle()
+                        .fill(Color.white)
+                        .frame(width: 40, height: 40)
+                    Image(systemName: "xmark")
+                        .font(.system(size: 18, weight: .semibold))
+                        .foregroundColor(.black)
+                }
+                .frame(maxWidth: .infinity)
+            } else {
+                VStack(spacing: 3) {
+                    Image(systemName: "plus")
+                        .font(.system(size: 22, weight: .regular))
+                    Text("Create")
+                        .font(.system(size: 10))
+                }
+                .foregroundColor(KanyonPalette.secondaryText(scheme))
+                .frame(maxWidth: .infinity)
+                .contentShape(Rectangle())
+            }
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+struct UserAvatarBadge: View {
+    let account: KanyonAccountInfo?
+    let size: CGFloat
+
+    var body: some View {
+        if let url = account?.avatarUrl, !url.isEmpty {
+            CachedAsyncImage(urlString: url, contentMode: .fill, placeholderIcon: "person.fill")
+                .frame(width: size, height: size)
+                .clipShape(Circle())
+        } else {
+            ZStack {
+                Circle()
+                    .fill(Color(red: 0x4E / 255.0, green: 0x9B / 255.0, blue: 0xF5 / 255.0))
+                Text(account?.initial ?? "A")
+                    .font(.system(size: size * 0.48, weight: .bold))
+                    .foregroundColor(.black)
+            }
+            .frame(width: size, height: size)
+        }
     }
 }

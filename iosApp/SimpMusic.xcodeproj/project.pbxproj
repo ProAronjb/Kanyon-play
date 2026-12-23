@@ -19,6 +19,8 @@
 		00000000000000000000004A /* NowPlayingSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000004B /* NowPlayingSheet.swift */; };
 		00000000000000000000004C /* SettingsSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000004D /* SettingsSheet.swift */; };
 		00000000000000000000004E /* YouTubeLoginWebView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000004F /* YouTubeLoginWebView.swift */; };
+		000000000000000000000050 /* ArtworkColorExtractor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000051 /* ArtworkColorExtractor.swift */; };
+		000000000000000000000052 /* ImageCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000053 /* ImageCache.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -35,6 +37,8 @@
 		00000000000000000000004B /* NowPlayingSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NowPlayingSheet.swift; sourceTree = "<group>"; };
 		00000000000000000000004D /* SettingsSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsSheet.swift; sourceTree = "<group>"; };
 		00000000000000000000004F /* YouTubeLoginWebView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YouTubeLoginWebView.swift; sourceTree = "<group>"; };
+		000000000000000000000051 /* ArtworkColorExtractor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArtworkColorExtractor.swift; sourceTree = "<group>"; };
+		000000000000000000000053 /* ImageCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImageCache.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -71,6 +75,8 @@
 				00000000000000000000004B /* NowPlayingSheet.swift */,
 				00000000000000000000004D /* SettingsSheet.swift */,
 				00000000000000000000004F /* YouTubeLoginWebView.swift */,
+				000000000000000000000051 /* ArtworkColorExtractor.swift */,
+				000000000000000000000053 /* ImageCache.swift */,
 				000000000000000000000016 /* Assets.xcassets */,
 			);
 			path = SimpMusic;
@@ -196,6 +202,8 @@
 				00000000000000000000004A /* NowPlayingSheet.swift in Sources */,
 				00000000000000000000004C /* SettingsSheet.swift in Sources */,
 				00000000000000000000004E /* YouTubeLoginWebView.swift in Sources */,
+				000000000000000000000050 /* ArtworkColorExtractor.swift in Sources */,
+				000000000000000000000052 /* ImageCache.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

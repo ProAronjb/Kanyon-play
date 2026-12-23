@@ -2,27 +2,25 @@ import SwiftUI
 
 struct MiniPlayerView: View {
     @EnvironmentObject private var state: AppState
-    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         if let track = state.currentTrack {
             VStack(spacing: 0) {
                 HStack(spacing: 10) {
-                    TrackArtworkView(urlString: track.thumbnailUrl, isVideo: false)
+                    CachedAsyncImage(urlString: track.thumbnailUrl, contentMode: .fill)
                         .frame(width: 42, height: 42)
-                        .background(Color.black.opacity(0.25))
                         .cornerRadius(4)
                         .clipped()
 
                     VStack(alignment: .leading, spacing: 2) {
                         Text(track.title)
                             .font(.subheadline.weight(.semibold))
-                            .foregroundColor(KanyonPalette.primaryText(scheme))
+                            .foregroundColor(.white)
                             .lineLimit(1)
 
                         Text(track.artist)
                             .font(.caption)
-                            .foregroundColor(KanyonPalette.secondaryText(scheme))
+                            .foregroundColor(Color(white: 0.78))
                             .lineLimit(1)
                     }
 
@@ -31,9 +29,9 @@ struct MiniPlayerView: View {
                     Button {
                         state.toggleLike(for: track)
                     } label: {
-                        Image(systemName: track.isLiked ? "heart.fill" : "heart")
-                            .font(.system(size: 18))
-                            .foregroundColor(track.isLiked ? .green : KanyonPalette.primaryText(scheme))
+                        Image(systemName: track.isLiked ? "checkmark.circle.fill" : "plus.circle")
+                            .font(.system(size: 20))
+                            .foregroundColor(track.isLiked ? KanyonPalette.spotifyGreen : .white)
                             .frame(width: 34, height: 34)
                     }
                     .buttonStyle(.plain)
@@ -42,8 +40,8 @@ struct MiniPlayerView: View {
                         state.togglePlayPause()
                     } label: {
                         Image(systemName: state.isPlaying ? "pause.fill" : "play.fill")
-                            .font(.system(size: 19))
-                            .foregroundColor(KanyonPalette.primaryText(scheme))
+                            .font(.system(size: 20))
+                            .foregroundColor(.white)
                             .frame(width: 34, height: 34)
                     }
                     .buttonStyle(.plain)
@@ -55,15 +53,15 @@ struct MiniPlayerView: View {
                     let progress = state.durationSec > 0 ? min(1, max(0, state.currentTimeSec / state.durationSec)) : 0
                     ZStack(alignment: .leading) {
                         Rectangle()
-                            .fill(KanyonPalette.secondaryText(scheme).opacity(0.3))
+                            .fill(Color.white.opacity(0.25))
                         Rectangle()
-                            .fill(KanyonPalette.primaryText(scheme))
+                            .fill(Color.white)
                             .frame(width: geo.size.width * progress)
                     }
                 }
                 .frame(height: 2)
             }
-            .background(KanyonPalette.surface(scheme))
+            .background(state.currentPalette.miniPlayerBg)
             .cornerRadius(8)
             .padding(.horizontal, 8)
             .padding(.bottom, 4)

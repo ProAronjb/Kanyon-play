@@ -27,9 +27,20 @@ struct SimpMusicApp: App {
 
     var body: some Scene {
         WindowGroup {
-            ContentView()
-                .environmentObject(appState)
-                .preferredColorScheme(appState.themeMode.colorScheme)
+            Group {
+                if !appState.authChecked {
+                    Color(red: 0x12 / 255.0, green: 0x12 / 255.0, blue: 0x12 / 255.0)
+                        .ignoresSafeArea()
+                } else if appState.isYouTubeLoggedIn {
+                    ContentView()
+                        .environmentObject(appState)
+                } else {
+                    AuthGateView { cookie in
+                        appState.handleYouTubeLogin(cookie: cookie)
+                    }
+                }
+            }
+            .preferredColorScheme(appState.themeMode.colorScheme)
         }
         .onChange(of: scenePhase) { phase in
             appState.setSceneActive(phase == .active)

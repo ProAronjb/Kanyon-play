@@ -4,79 +4,35 @@ import KanyonCore
 struct SettingsSheet: View {
     @EnvironmentObject private var state: AppState
     @Environment(\.dismiss) private var dismiss
-    @State private var showYouTubeLogin = false
-    @State private var showSpotifyCookie = false
-    @State private var spotifyInput = ""
     @State private var showAppLog = false
 
     var body: some View {
         NavigationView {
             Form {
+                if let account = state.account {
+                    Section {
+                        HStack(spacing: 12) {
+                            UserAvatarBadge(account: account, size: 46)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(account.name)
+                                    .font(.headline)
+                                if !account.email.isEmpty {
+                                    Text(account.email)
+                                        .font(.caption)
+                                        .foregroundColor(.secondary)
+                                }
+                            }
+                        }
+                        .padding(.vertical, 4)
+                    }
+                }
+
                 Section("Appearance") {
                     Picker("Theme", selection: $state.themeMode) {
                         ForEach(ThemeMode.allCases) { mode in
                             Text(mode.label).tag(mode)
                         }
                     }
-                }
-
-                Section("YouTube Music") {
-                    if state.isYouTubeLoggedIn {
-                        HStack {
-                            Text("Status")
-                            Spacer()
-                            Text("Signed in").foregroundColor(.secondary)
-                        }
-                        Button("Sign out of YouTube Music", role: .destructive) {
-                            KanyonCore.shared.logoutYouTube {
-                                Task { @MainActor in
-                                    state.refreshAuthState()
-                                    state.loadHome()
-                                }
-                            }
-                        }
-                    } else {
-                        Button("Sign in to YouTube Music") {
-                            showYouTubeLogin = true
-                        }
-                    }
-                }
-
-                Section("Spotify") {
-                    if state.isSpotifyLoggedIn {
-                        HStack {
-                            Text("Status")
-                            Spacer()
-                            Text("Connected").foregroundColor(.secondary)
-                        }
-                        Button("Disconnect Spotify", role: .destructive) {
-                            KanyonCore.shared.logoutSpotify {
-                                Task { @MainActor in
-                                    state.refreshAuthState()
-                                }
-                            }
-                        }
-                    } else {
-                        Button("Connect Spotify (sp_dc cookie)") {
-                            showSpotifyCookie = true
-                        }
-                    }
-
-                    Toggle("Enable Spotify Lyrics", isOn: Binding(
-                        get: { state.spotifyLyricsEnabled },
-                        set: { value in
-                            state.spotifyLyricsEnabled = value
-                            KanyonCore.shared.setSpotifyLyricsEnabled(enabled: value)
-                        }
-                    ))
-
-                    Toggle("Enable Canvas", isOn: Binding(
-                        get: { state.spotifyCanvasEnabled },
-                        set: { value in
-                            state.spotifyCanvasEnabled = value
-                            KanyonCore.shared.setSpotifyCanvasEnabled(enabled: value)
-                        }
-                    ))
                 }
 
                 Section("About") {
@@ -88,6 +44,13 @@ struct SettingsSheet: View {
                     Button("App log") {
                         showAppLog = true
                     }
+                }
+
+                Section {
+                    Button("Log out", role: .destructive) {
+                        state.logout()
+                    }
+                    .frame(maxWidth: .infinity, alignment: .center)
                 }
 
                 Section {
@@ -108,54 +71,6 @@ struct SettingsSheet: View {
                 ToolbarItem(placement: .navigationBarTrailing) {
                     Button("Done") { dismiss() }
                 }
-            }
-            .sheet(isPresented: $showYouTubeLogin) {
-                YouTubeLoginSheet { cookie in
-                    KanyonCore.shared.saveYouTubeCookie(cookie: cookie) { _ in
-                        Task { @MainActor in
-                            state.refreshAuthState()
-                            state.loadHome()
-                        }
-                    }
-                }
-            }
-            .sheet(isPresented: $showSpotifyCookie) {
-                NavigationView {
-                    VStack(alignment: .leading, spacing: 12) {
-                        Text("Paste your Spotify sp_dc cookie:")
-                            .font(.subheadline)
-                        TextField("sp_dc value", text: $spotifyInput)
-                            .textFieldStyle(.roundedBorder)
-                            .autocorrectionDisabled()
-                            .textInputAutocapitalization(.never)
-                        Button("Save") {
-                            let val = spotifyInput.trimmingCharacters(in: .whitespacesAndNewlines)
-                            guard !val.isEmpty else { return }
-                            KanyonCore.shared.saveSpotifyCookie(spdc: val) { _ in
-                                Task { @MainActor in
-                                    state.refreshAuthState()
-                                    spotifyInput = ""
-                                    showSpotifyCookie = false
-                                }
-                            }
-                        }
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 10)
-                        .background(Color.primary)
-                        .foregroundColor(Color(UIColor.systemBackground))
-                        .cornerRadius(8)
-                        Spacer()
-                    }
-                    .padding()
-                    .navigationTitle("Connect Spotify")
-                    .navigationBarTitleDisplayMode(.inline)
-                    .toolbar {
-                        ToolbarItem(placement: .navigationBarLeading) {
-                            Button("Cancel") { showSpotifyCookie = false }
-                        }
-                    }
-                }
-                .navigationViewStyle(.stack)
             }
             .sheet(isPresented: $showAppLog) {
                 NavigationView {
