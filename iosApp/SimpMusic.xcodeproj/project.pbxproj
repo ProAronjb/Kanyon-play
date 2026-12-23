@@ -26,7 +26,6 @@
 		000000000000000000000058 /* QueueSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000059 /* QueueSheet.swift */; };
 		00000000000000000000005A /* ProfileDrawerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000005B /* ProfileDrawerView.swift */; };
 		00000000000000000000005C /* ProfileView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000005D /* ProfileView.swift */; };
-		00000000000000000000005E /* OnboardingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000005F /* OnboardingView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -50,7 +49,6 @@
 		000000000000000000000059 /* QueueSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QueueSheet.swift; sourceTree = "<group>"; };
 		00000000000000000000005B /* ProfileDrawerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileDrawerView.swift; sourceTree = "<group>"; };
 		00000000000000000000005D /* ProfileView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileView.swift; sourceTree = "<group>"; };
-		00000000000000000000005F /* OnboardingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -94,7 +92,6 @@
 				000000000000000000000059 /* QueueSheet.swift */,
 				00000000000000000000005B /* ProfileDrawerView.swift */,
 				00000000000000000000005D /* ProfileView.swift */,
-				00000000000000000000005F /* OnboardingView.swift */,
 				000000000000000000000016 /* Assets.xcassets */,
 			);
 			path = SimpMusic;
@@ -227,7 +224,6 @@
 				000000000000000000000058 /* QueueSheet.swift in Sources */,
 				00000000000000000000005A /* ProfileDrawerView.swift in Sources */,
 				00000000000000000000005C /* ProfileView.swift in Sources */,
-				00000000000000000000005E /* OnboardingView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

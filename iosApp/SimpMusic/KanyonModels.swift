@@ -187,6 +187,7 @@ struct KanyonArtistPageData: Identifiable, Sendable {
     let topSongs: [KanyonTrackItem]
     let albums: [KanyonPlaylistItem]
     let videos: [KanyonTrackItem]
+    let relatedArtists: [KanyonArtistItem]
 
     nonisolated init(from k: KanyonArtistPage) {
         self.id = k.channelId
@@ -198,6 +199,7 @@ struct KanyonArtistPageData: Identifiable, Sendable {
         self.topSongs = k.topSongs.map { KanyonTrackItem(from: $0) }
         self.albums = k.albums.map { KanyonPlaylistItem(from: $0) }
         self.videos = k.videos.map { KanyonTrackItem(from: $0) }
+        self.relatedArtists = k.relatedArtists.map { KanyonArtistItem(from: $0) }
     }
 }
 
@@ -289,6 +291,8 @@ final class AppState: ObservableObject {
     @Published var account: KanyonAccountInfo?
 
     @Published var homeSections: [KanyonHomeSection] = []
+    @Published var homeContinuation: String?
+    @Published var isLoadingMoreHome = false
     @Published var moodChips: [KanyonMoodChip] = []
     @Published var selectedHomeFilter: String = "All"
     @Published var isLoadingHome = false
@@ -476,9 +480,11 @@ final class AppState: ObservableObject {
     func loadHome(params: String? = nil, filterLabel: String = "All") {
         isLoadingHome = true
         homeError = nil
+        homeContinuation = nil
         selectedHomeFilter = filterLabel
-        KanyonCore.shared.fetchHome(params: params) { [weak self] sections, error in
-            let mapped = sections.enumerated().map { idx, sec in
+        KanyonCore.shared.fetchHome(params: params) { [weak self] page, error in
+            let cont = page.continuation
+            let mapped = page.sections.enumerated().map { idx, sec in
                 KanyonHomeSection(
                     id: "\(idx)-\(sec.title)",
                     title: sec.title,
@@ -490,6 +496,31 @@ final class AppState: ObservableObject {
                 self.isLoadingHome = false
                 self.homeError = error
                 self.homeSections = mapped
+                self.homeContinuation = cont
+            }
+        }
+    }
+
+    func loadMoreHome() {
+        guard !isLoadingMoreHome, let cont = homeContinuation, !cont.isEmpty else { return }
+        isLoadingMoreHome = true
+        let startIndex = homeSections.count
+        KanyonCore.shared.fetchHomeContinue(continuation: cont) { [weak self] page, _ in
+            let nextCont = page.continuation
+            let mapped = page.sections.enumerated().map { idx, sec in
+                KanyonHomeSection(
+                    id: "\(startIndex + idx)-\(sec.title)",
+                    title: sec.title,
+                    tracks: sec.tracks.map { KanyonTrackItem(from: $0) }
+                )
+            }
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                self.isLoadingMoreHome = false
+                self.homeContinuation = nextCont
+                if !mapped.isEmpty {
+                    self.homeSections.append(contentsOf: mapped)
+                }
             }
         }
     }
@@ -627,7 +658,8 @@ final class AppState: ObservableObject {
         loadArtworkAndPalette(for: track)
         updateNowPlayingInfo()
 
-        KanyonCore.shared.resolveStreamUrl(videoId: track.id) { [weak self] urlString, error in
+        KanyonCore.shared.resolveStreamUrl(videoId: track.id) { [weak self] urlString, ytLengthSec, error in
+            let reportedLength = Int(ytLengthSec)
             Task { @MainActor [weak self] in
                 guard let self, self.currentTrack?.id == track.id else { return }
                 guard let urlString, let url = URL(string: urlString) else {
@@ -640,10 +672,20 @@ final class AppState: ObservableObject {
                 try? session.setCategory(.playback, mode: .default)
                 try? session.setActive(true)
 
-                let item = AVPlayerItem(url: url)
+                let headers: [String: String] = [
+                    "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 15_8_8 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/15.8 Mobile/15E148 Safari/604.1",
+                    "Referer": "https://music.youtube.com/",
+                ]
+                let asset = AVURLAsset(url: url, options: ["AVURLAssetHTTPHeaderFieldsKey": headers])
+                let item = AVPlayerItem(asset: asset)
                 // Fast 1–2s startup on 4G.
                 item.preferredForwardBufferDuration = 2.0
                 item.canUseNetworkResourcesForLiveStreamingWhilePaused = true
+
+                let expectedSec = reportedLength > 0 ? reportedLength : track.durationSeconds
+                if expectedSec > 0 {
+                    self.durationSec = Double(expectedSec)
+                }
 
                 if let endObserver = self.endObserver {
                     NotificationCenter.default.removeObserver(endObserver)
@@ -664,10 +706,15 @@ final class AppState: ObservableObject {
                     Task { @MainActor [weak self] in
                         guard let self, self.currentTrack?.id == track.id else { return }
                         if status == .readyToPlay {
-                            if rawDuration.isFinite && rawDuration > 0 {
+                            if expectedSec > 0 {
+                                // Clamp fake ~2x durations reported by fragmented YouTube MP4s.
+                                if rawDuration.isFinite && rawDuration > 0 && rawDuration <= Double(expectedSec) * 1.35 {
+                                    self.durationSec = rawDuration
+                                } else {
+                                    self.durationSec = Double(expectedSec)
+                                }
+                            } else if rawDuration.isFinite && rawDuration > 0 {
                                 self.durationSec = rawDuration
-                            } else if track.durationSeconds > 0 {
-                                self.durationSec = Double(track.durationSeconds)
                             }
                             self.isBuffering = false
                             self.updateNowPlayingInfo()
@@ -841,9 +888,10 @@ final class AppState: ObservableObject {
                 guard let self else { return }
                 let sec = time.seconds
                 if sec.isFinite && sec >= 0 {
-                    // Never display time past the actual track duration.
+                    // Never display time or play past the real clamped duration.
                     if self.durationSec > 0 && sec >= self.durationSec {
                         self.currentTimeSec = self.durationSec
+                        self.handleTrackEnded()
                     } else {
                         self.currentTimeSec = sec
                     }

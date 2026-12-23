@@ -41,6 +41,8 @@ final class ImageCache {
     }
 }
 
+/// Width-safe cached image view: uses `Color.clear.overlay(...)` so huge intrinsic image dimensions
+/// never expand parent SwiftUI `ScrollView` / `VStack` widths (prevents iOS 15 horizontal overflow).
 struct CachedAsyncImage: View {
     let urlString: String
     var contentMode: ContentMode = .fill
@@ -49,31 +51,29 @@ struct CachedAsyncImage: View {
     @State private var loadedImage: UIImage?
 
     var body: some View {
-        Group {
-            if let image = loadedImage ?? ImageCache.shared.cachedImage(for: urlString) {
-                if contentMode == .fit {
-                    Image(uiImage: image)
-                        .resizable()
-                        .scaledToFit()
-                } else {
-                    Image(uiImage: image)
-                        .resizable()
-                        .scaledToFill()
+        Color.clear
+            .overlay(
+                Group {
+                    if let image = loadedImage ?? ImageCache.shared.cachedImage(for: urlString) {
+                        Image(uiImage: image)
+                            .resizable()
+                            .aspectRatio(contentMode: contentMode)
+                    } else {
+                        ZStack {
+                            Color(white: 0.14)
+                            Image(systemName: placeholderIcon)
+                                .foregroundColor(.gray)
+                        }
+                    }
                 }
-            } else {
-                ZStack {
-                    Color(white: 0.14)
-                    Image(systemName: placeholderIcon)
-                        .foregroundColor(.gray)
+            )
+            .clipped()
+            .task(id: urlString) {
+                if let hit = ImageCache.shared.cachedImage(for: urlString) {
+                    loadedImage = hit
+                    return
                 }
+                loadedImage = await ImageCache.shared.loadImage(from: urlString)
             }
-        }
-        .task(id: urlString) {
-            if ImageCache.shared.cachedImage(for: urlString) != nil {
-                loadedImage = ImageCache.shared.cachedImage(for: urlString)
-                return
-            }
-            loadedImage = await ImageCache.shared.loadImage(from: urlString)
-        }
     }
 }

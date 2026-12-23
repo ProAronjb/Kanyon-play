@@ -201,7 +201,7 @@ struct SearchView: View {
                         .foregroundColor(KanyonPalette.primaryText(scheme))
                         .padding(.horizontal, 16)
 
-                    ForEach(state.searchArtists.prefix(5)) { artist in
+                    ForEach(state.searchArtists) { artist in
                         HStack(spacing: 12) {
                             HStack(spacing: 12) {
                                 CachedAsyncImage(urlString: artist.thumbnailUrl, contentMode: .fill, placeholderIcon: "person.fill")

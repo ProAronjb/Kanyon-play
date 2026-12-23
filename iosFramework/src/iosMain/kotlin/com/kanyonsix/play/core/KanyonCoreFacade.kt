@@ -27,6 +27,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
@@ -39,7 +41,7 @@ import platform.Foundation.NSString
 import platform.Foundation.NSUTF8StringEncoding
 import platform.Foundation.stringWithContentsOfFile
 
-/** Swift-friendly immutable track model shared across Home, Search, Library, and Now Playing. */
+/** Swift-friendly immutable track/card model shared across Home, Search, Library, and Now Playing. */
 data class KanyonTrack(
     val videoId: String,
     val title: String,
@@ -56,10 +58,16 @@ data class KanyonTrack(
     val playlistId: String,
 )
 
-/** Swift-friendly Home shelf containing a section header and its tracks. */
+/** Swift-friendly Home shelf containing a section header and its tracks/cards. */
 data class KanyonSection(
     val title: String,
     val tracks: List<KanyonTrack>,
+)
+
+/** Swift-friendly paginated Home response with optional continuation token. */
+data class KanyonHomePage(
+    val sections: List<KanyonSection>,
+    val continuation: String?,
 )
 
 /** Swift-friendly Artist card used in Search, Library, and Artist Page. */
@@ -106,6 +114,7 @@ data class KanyonArtistPage(
     val topSongs: List<KanyonTrack>,
     val albums: List<KanyonPlaylist>,
     val videos: List<KanyonTrack>,
+    val relatedArtists: List<KanyonArtist>,
 )
 
 /** Swift-friendly combined Search response. */
@@ -219,7 +228,7 @@ object KanyonCore : KoinComponent {
                 KanyonAccount(
                     name = info.name,
                     email = info.email,
-                    avatarUrl = info.thumbnails.lastOrNull()?.url.orEmpty(),
+                    avatarUrl = rewriteSquareUrl(info.thumbnails.lastOrNull()?.url.orEmpty(), 544),
                 )
             }.onFailure { err ->
                 Logger.e(TAG, "fetchAccountProfile failed", err)
@@ -228,9 +237,9 @@ object KanyonCore : KoinComponent {
         }
     }
 
-    // MARK: - Home & Moods
+    // MARK: - Home & Moods (with infinite-scroll continuation)
 
-    fun fetchHome(params: String? = null, completion: (List<KanyonSection>, String?) -> Unit) {
+    fun fetchHome(params: String? = null, completion: (KanyonHomePage, String?) -> Unit) {
         ensureInitialized()
         facadeScope.launch {
             runCatching {
@@ -240,15 +249,50 @@ object KanyonCore : KoinComponent {
                     songString = "Song",
                 ).firstOrNull()
                 when (res) {
-                    is Resource.Success -> res.data?.second.orEmpty().mapNotNull { it.toKanyonSection() }
+                    is Resource.Success -> {
+                        val cont = res.data?.first
+                        val sections = res.data?.second.orEmpty().mapNotNull { it.toKanyonSection() }
+                        KanyonHomePage(sections = sections, continuation = cont)
+                    }
                     is Resource.Error -> throw IllegalStateException(res.message ?: "Failed to load home feed")
-                    null -> emptyList()
+                    null -> KanyonHomePage(emptyList(), null)
                 }
-            }.onSuccess { sections ->
-                withContext(Dispatchers.Main) { completion(sections, null) }
+            }.onSuccess { page ->
+                withContext(Dispatchers.Main) { completion(page, null) }
             }.onFailure { err ->
                 Logger.e(TAG, "fetchHome failed", err)
-                withContext(Dispatchers.Main) { completion(emptyList(), err.message ?: "Network error") }
+                withContext(Dispatchers.Main) { completion(KanyonHomePage(emptyList(), null), err.message ?: "Network error") }
+            }
+        }
+    }
+
+    fun fetchHomeContinue(continuation: String, completion: (KanyonHomePage, String?) -> Unit) {
+        ensureInitialized()
+        if (continuation.isBlank()) {
+            completion(KanyonHomePage(emptyList(), null), null)
+            return
+        }
+        facadeScope.launch {
+            runCatching {
+                val res = homeRepository.getHomeDataContinue(
+                    continueParam = continuation,
+                    viewString = "views",
+                    songString = "Song",
+                ).firstOrNull()
+                when (res) {
+                    is Resource.Success -> {
+                        val next = res.data?.first
+                        val sections = res.data?.second.orEmpty().mapNotNull { it.toKanyonSection() }
+                        KanyonHomePage(sections = sections, continuation = next)
+                    }
+                    is Resource.Error -> throw IllegalStateException(res.message ?: "Failed to load more")
+                    null -> KanyonHomePage(emptyList(), null)
+                }
+            }.onSuccess { page ->
+                withContext(Dispatchers.Main) { completion(page, null) }
+            }.onFailure { err ->
+                Logger.e(TAG, "fetchHomeContinue failed", err)
+                withContext(Dispatchers.Main) { completion(KanyonHomePage(emptyList(), null), err.message) }
             }
         }
     }
@@ -273,7 +317,7 @@ object KanyonCore : KoinComponent {
         }
     }
 
-    // MARK: - Search
+    // MARK: - Parallel Search
 
     fun search(query: String, completion: (KanyonSearchResult, String?) -> Unit) {
         ensureInitialized()
@@ -284,82 +328,90 @@ object KanyonCore : KoinComponent {
         }
         facadeScope.launch {
             runCatching {
-                val artistsRes = searchRepository.getSearchDataArtist(trimmed).firstOrNull()
-                val songsRes = searchRepository.getSearchDataSong(trimmed).firstOrNull()
-                val videosRes = searchRepository.getSearchDataVideo(trimmed).firstOrNull()
-                val albumsRes = searchRepository.getSearchDataAlbum(trimmed).firstOrNull()
-                val playlistsRes = searchRepository.getSearchDataPlaylist(trimmed).firstOrNull()
+                coroutineScope {
+                    val artistsDef = async { runCatching { searchRepository.getSearchDataArtist(trimmed).firstOrNull() }.getOrNull() }
+                    val songsDef = async { runCatching { searchRepository.getSearchDataSong(trimmed).firstOrNull() }.getOrNull() }
+                    val videosDef = async { runCatching { searchRepository.getSearchDataVideo(trimmed).firstOrNull() }.getOrNull() }
+                    val albumsDef = async { runCatching { searchRepository.getSearchDataAlbum(trimmed).firstOrNull() }.getOrNull() }
+                    val playlistsDef = async { runCatching { searchRepository.getSearchDataPlaylist(trimmed).firstOrNull() }.getOrNull() }
 
-                val artists = (artistsRes as? Resource.Success)?.data.orEmpty().map { a ->
-                    KanyonArtist(
-                        channelId = a.browseId,
-                        name = a.artist,
-                        thumbnailUrl = pickSquareThumbnail(a.thumbnails, 544),
-                        subscribers = "",
-                        isSubscribed = false,
-                    )
+                    val artistsRes = artistsDef.await()
+                    val songsRes = songsDef.await()
+                    val videosRes = videosDef.await()
+                    val albumsRes = albumsDef.await()
+                    val playlistsRes = playlistsDef.await()
+
+                    val artists = (artistsRes as? Resource.Success)?.data.orEmpty().map { a ->
+                        KanyonArtist(
+                            channelId = a.browseId,
+                            name = a.artist,
+                            thumbnailUrl = pickSquareThumbnail(a.thumbnails, 544),
+                            subscribers = "",
+                            isSubscribed = false,
+                        )
+                    }
+
+                    val songs = (songsRes as? Resource.Success)?.data.orEmpty().map { song ->
+                        KanyonTrack(
+                            videoId = song.videoId,
+                            title = song.title.orEmpty(),
+                            artist = song.artists.orEmpty().joinToString(", ") { it.name },
+                            artistId = song.artists?.firstOrNull()?.id.orEmpty(),
+                            album = song.album?.name.orEmpty(),
+                            thumbnailUrl = pickSquareThumbnail(song.thumbnails, 544),
+                            highResThumbnailUrl = pickSquareThumbnail(song.thumbnails, 720),
+                            durationSeconds = song.durationSeconds ?: 0,
+                            isVideo = false,
+                            isLiked = false,
+                            isExplicit = song.isExplicit == true,
+                            browseId = song.album?.id.orEmpty(),
+                            playlistId = "",
+                        )
+                    }
+
+                    val videos = (videosRes as? Resource.Success)?.data.orEmpty().map { video ->
+                        val orig = video.thumbnails?.lastOrNull()?.url.orEmpty()
+                        KanyonTrack(
+                            videoId = video.videoId,
+                            title = video.title,
+                            artist = video.artists.orEmpty().joinToString(", ") { it.name },
+                            artistId = video.artists?.firstOrNull()?.id.orEmpty(),
+                            album = "",
+                            thumbnailUrl = orig,
+                            highResThumbnailUrl = orig,
+                            durationSeconds = video.durationSeconds ?: 0,
+                            isVideo = true,
+                            isLiked = false,
+                            isExplicit = false,
+                            browseId = "",
+                            playlistId = "",
+                        )
+                    }
+
+                    val albums = (albumsRes as? Resource.Success)?.data.orEmpty().map { album ->
+                        KanyonPlaylist(
+                            browseId = album.browseId,
+                            title = album.title,
+                            author = album.artists.joinToString(", ") { it.name },
+                            thumbnailUrl = pickSquareThumbnail(album.thumbnails, 544),
+                            itemCount = album.year,
+                            isAlbum = true,
+                        )
+                    }
+
+                    val playlists = (playlistsRes as? Resource.Success)?.data.orEmpty().map { pl ->
+                        KanyonPlaylist(
+                            browseId = pl.browseId,
+                            title = pl.title,
+                            author = pl.author,
+                            thumbnailUrl = pickSquareThumbnail(pl.thumbnails, 544),
+                            itemCount = pl.itemCount,
+                            isAlbum = false,
+                        )
+                    }
+
+                    KanyonSearchResult(artists, songs, videos, albums, playlists)
                 }
-
-                val songs = (songsRes as? Resource.Success)?.data.orEmpty().map { song ->
-                    KanyonTrack(
-                        videoId = song.videoId,
-                        title = song.title.orEmpty(),
-                        artist = song.artists.orEmpty().joinToString(", ") { it.name },
-                        artistId = song.artists?.firstOrNull()?.id.orEmpty(),
-                        album = song.album?.name.orEmpty(),
-                        thumbnailUrl = pickSquareThumbnail(song.thumbnails, 544),
-                        highResThumbnailUrl = pickSquareThumbnail(song.thumbnails, 720),
-                        durationSeconds = song.durationSeconds ?: 0,
-                        isVideo = false,
-                        isLiked = false,
-                        isExplicit = song.isExplicit == true,
-                        browseId = song.album?.id.orEmpty(),
-                        playlistId = "",
-                    )
-                }
-
-                val videos = (videosRes as? Resource.Success)?.data.orEmpty().map { video ->
-                    val orig = video.thumbnails?.lastOrNull()?.url.orEmpty()
-                    KanyonTrack(
-                        videoId = video.videoId,
-                        title = video.title,
-                        artist = video.artists.orEmpty().joinToString(", ") { it.name },
-                        artistId = video.artists?.firstOrNull()?.id.orEmpty(),
-                        album = "",
-                        thumbnailUrl = orig,
-                        highResThumbnailUrl = orig,
-                        durationSeconds = video.durationSeconds ?: 0,
-                        isVideo = true,
-                        isLiked = false,
-                        isExplicit = false,
-                        browseId = "",
-                        playlistId = "",
-                    )
-                }
-
-                val albums = (albumsRes as? Resource.Success)?.data.orEmpty().map { album ->
-                    KanyonPlaylist(
-                        browseId = album.browseId,
-                        title = album.title,
-                        author = album.artists.joinToString(", ") { it.name },
-                        thumbnailUrl = pickSquareThumbnail(album.thumbnails, 544),
-                        itemCount = album.year,
-                        isAlbum = true,
-                    )
-                }
-
-                val playlists = (playlistsRes as? Resource.Success)?.data.orEmpty().map { pl ->
-                    KanyonPlaylist(
-                        browseId = pl.browseId,
-                        title = pl.title,
-                        author = pl.author,
-                        thumbnailUrl = pickSquareThumbnail(pl.thumbnails, 544),
-                        itemCount = pl.itemCount,
-                        isAlbum = false,
-                    )
-                }
-
-                KanyonSearchResult(artists, songs, videos, albums, playlists)
             }.onSuccess { result ->
                 withContext(Dispatchers.Main) { completion(result, null) }
             }.onFailure { err ->
@@ -550,7 +602,7 @@ object KanyonCore : KoinComponent {
             val page = runCatching {
                 val res = artistRepository.getArtistData(channelId).firstOrNull()
                 val browse = (res as? Resource.Success)?.data ?: return@runCatching null
-                val banner = browse.thumbnails?.lastOrNull()?.url.orEmpty()
+                val banner = pickSquareThumbnail(browse.thumbnails, 1080)
                 val topSongs = browse.songs?.results.orEmpty().map { s ->
                     val isVid = s.videoType?.contains("OMV", ignoreCase = true) == true
                     KanyonTrack(
@@ -597,6 +649,15 @@ object KanyonCore : KoinComponent {
                         playlistId = "",
                     )
                 }
+                val relatedArtists = browse.related?.results.orEmpty().map { r ->
+                    KanyonArtist(
+                        channelId = r.browseId,
+                        name = r.title,
+                        thumbnailUrl = pickSquareThumbnail(r.thumbnails, 544),
+                        subscribers = r.subscribers,
+                        isSubscribed = false,
+                    )
+                }
                 KanyonArtistPage(
                     channelId = browse.channelId ?: channelId,
                     name = browse.name,
@@ -607,6 +668,7 @@ object KanyonCore : KoinComponent {
                     topSongs = topSongs,
                     albums = albums,
                     videos = videos,
+                    relatedArtists = relatedArtists,
                 )
             }.onFailure { err ->
                 Logger.e(TAG, "fetchArtistPage failed for $channelId", err)
@@ -658,11 +720,11 @@ object KanyonCore : KoinComponent {
         }
     }
 
-    fun resolveStreamUrl(videoId: String, completion: (String?, String?) -> Unit) {
+    fun resolveStreamUrl(videoId: String, completion: (String?, Int, String?) -> Unit) {
         ensureInitialized()
         facadeScope.launch {
             runCatching {
-                streamRepository.getStream(
+                val url = streamRepository.getStream(
                     dataStoreManager = dataStoreManager,
                     videoId = videoId,
                     isDownloading = false,
@@ -670,21 +732,22 @@ object KanyonCore : KoinComponent {
                     muxed = false,
                     audioMimeType = "audio/mp4",
                 ).firstOrNull()
-            }.onSuccess { url ->
+                val fmt = streamRepository.getNewFormat(videoId).firstOrNull()
+                Pair(url, fmt?.lengthSeconds ?: 0)
+            }.onSuccess { (url, lengthSeconds) ->
                 withContext(Dispatchers.Main) {
                     if (url.isNullOrBlank()) {
-                        completion(null, "No playable audio stream found")
+                        completion(null, 0, "No playable audio stream found")
                     } else {
-                        completion(url, null)
+                        completion(url, lengthSeconds, null)
                     }
                 }
-                // Fire-and-forget YouTube Music playback history tracking so real history updates.
                 if (!url.isNullOrBlank()) {
                     reportPlaybackHistory(videoId)
                 }
             }.onFailure { err ->
                 Logger.e(TAG, "resolveStreamUrl failed for $videoId", err)
-                withContext(Dispatchers.Main) { completion(null, err.message ?: "Stream error") }
+                withContext(Dispatchers.Main) { completion(null, 0, err.message ?: "Stream error") }
             }
         }
     }
@@ -762,22 +825,27 @@ object KanyonCore : KoinComponent {
 
     private fun HomeItem.toKanyonSection(): KanyonSection? {
         val tracks = contents.mapNotNull { item ->
-            val vid = item?.videoId?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
-            val isVid = item.videoType?.contains("OMV", ignoreCase = true) == true
+            val card = item ?: return@mapNotNull null
+            val vid = card.videoId.orEmpty()
+            val bid = card.browseId.orEmpty()
+            val pid = card.playlistId.orEmpty()
+            // Preserve album, playlist, and artist shelf cards too (not only videoId items).
+            if (vid.isBlank() && bid.isBlank() && pid.isBlank()) return@mapNotNull null
+            val isVid = card.videoType?.contains("OMV", ignoreCase = true) == true
             KanyonTrack(
                 videoId = vid,
-                title = item.title,
-                artist = item.artists.orEmpty().joinToString(", ") { it.name },
-                artistId = item.artists?.firstOrNull()?.id.orEmpty(),
-                album = item.album?.name.orEmpty(),
-                thumbnailUrl = if (isVid) item.thumbnails.lastOrNull()?.url.orEmpty() else pickSquareThumbnail(item.thumbnails, 544),
-                highResThumbnailUrl = if (isVid) item.thumbnails.lastOrNull()?.url.orEmpty() else pickSquareThumbnail(item.thumbnails, 720),
-                durationSeconds = item.durationSeconds ?: 0,
+                title = card.title,
+                artist = card.artists.orEmpty().joinToString(", ") { it.name },
+                artistId = card.artists?.firstOrNull()?.id.orEmpty(),
+                album = card.album?.name.orEmpty(),
+                thumbnailUrl = if (isVid) card.thumbnails.lastOrNull()?.url.orEmpty() else pickSquareThumbnail(card.thumbnails, 544),
+                highResThumbnailUrl = if (isVid) card.thumbnails.lastOrNull()?.url.orEmpty() else pickSquareThumbnail(card.thumbnails, 720),
+                durationSeconds = card.durationSeconds ?: 0,
                 isVideo = isVid,
                 isLiked = false,
-                isExplicit = item.isExplicit == true,
-                browseId = item.browseId.orEmpty(),
-                playlistId = item.playlistId.orEmpty(),
+                isExplicit = card.isExplicit == true,
+                browseId = bid,
+                playlistId = pid,
             )
         }
         if (tracks.isEmpty()) return null

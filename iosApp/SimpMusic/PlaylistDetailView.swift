@@ -41,8 +41,9 @@ struct PlaylistDetailView: View {
                     ProgressView().tint(KanyonPalette.spotifyGreen)
                     Spacer()
                 } else {
-                    ScrollView(showsIndicators: false) {
-                        VStack(alignment: .leading, spacing: 14) {
+                    GeometryReader { proxy in
+                        ScrollView(showsIndicators: false) {
+                            VStack(alignment: .leading, spacing: 14) {
                             HStack {
                                 Spacer()
                                 if item.id == "__liked__" {
@@ -170,7 +171,10 @@ struct PlaylistDetailView: View {
 
                             Spacer(minLength: 80)
                         }
+                        .frame(width: proxy.size.width, alignment: .leading)
                     }
+                    }
+                    .clipped()
                 }
             }
         }

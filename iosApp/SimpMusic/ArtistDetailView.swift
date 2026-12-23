@@ -37,35 +37,42 @@ struct ArtistDetailView: View {
                     Spacer()
                 }
             } else if let artist {
-                ScrollView(showsIndicators: false) {
-                    VStack(alignment: .leading, spacing: 0) {
-                        heroHeader(artist)
-                        actionRow(artist)
-                        tabsRow
+                GeometryReader { proxy in
+                    ScrollView(showsIndicators: false) {
+                        VStack(alignment: .leading, spacing: 0) {
+                            heroHeader(artist, width: proxy.size.width)
+                            actionRow(artist)
+                            tabsRow
 
-                        if selectedTab == 0 {
-                            popularSection(artist)
-                            if let latest = artist.albums.first {
-                                artistPickSection(artist: artist, release: latest)
+                            if selectedTab == 0 {
+                                popularSection(artist)
+                                if let latest = artist.albums.first {
+                                    artistPickSection(artist: artist, release: latest)
+                                }
+                                if !artist.albums.isEmpty {
+                                    popularReleasesSection(artist)
+                                }
+                                if !artist.relatedArtists.isEmpty {
+                                    fansAlsoLikeSection(artist)
+                                }
+                            } else {
+                                videosSection(artist)
                             }
-                            if !artist.albums.isEmpty {
-                                popularReleasesSection(artist)
-                            }
-                        } else {
-                            videosSection(artist)
+
+                            Spacer(minLength: 90)
                         }
-
-                        Spacer(minLength: 90)
+                        .frame(width: proxy.size.width, alignment: .leading)
                     }
-                }
-                .coordinateSpace(name: "artistScroll")
-                .onPreferenceChange(ArtistScrollOffsetKey.self) { minY in
-                    let shouldShow = minY < -220
-                    if shouldShow != showStickyBar {
-                        showStickyBar = shouldShow
+                    .coordinateSpace(name: "artistScroll")
+                    .onPreferenceChange(ArtistScrollOffsetKey.self) { minY in
+                        let shouldShow = minY < -220
+                        if shouldShow != showStickyBar {
+                            showStickyBar = shouldShow
+                        }
                     }
+                    .ignoresSafeArea(edges: .top)
                 }
-                .ignoresSafeArea(edges: .top)
+                .clipped()
 
                 // Sticky solid tinted top bar on scroll
                 if showStickyBar {
@@ -127,11 +134,10 @@ struct ArtistDetailView: View {
         }
     }
 
-    private func heroHeader(_ artist: KanyonArtistPageData) -> some View {
+    private func heroHeader(_ artist: KanyonArtistPageData, width: CGFloat) -> some View {
         ZStack(alignment: .bottomLeading) {
             CachedAsyncImage(urlString: artist.bannerUrl, contentMode: .fill, placeholderIcon: "person.fill")
-                .frame(height: 320)
-                .frame(maxWidth: .infinity)
+                .frame(width: width, height: 320)
                 .clipped()
 
             LinearGradient(
@@ -420,6 +426,40 @@ struct ArtistDetailView: View {
                 .buttonStyle(.plain)
             }
         }
+    }
+
+    private func fansAlsoLikeSection(_ artist: KanyonArtistPageData) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Fans also like")
+                .font(.title3.bold())
+                .foregroundColor(.white)
+                .padding(.horizontal, 16)
+
+            ScrollView(.horizontal, showsIndicators: false) {
+                LazyHStack(alignment: .top, spacing: 14) {
+                    ForEach(artist.relatedArtists) { rel in
+                        Button {
+                            state.openArtist(channelId: rel.id)
+                        } label: {
+                            VStack(spacing: 8) {
+                                CachedAsyncImage(urlString: rel.thumbnailUrl, contentMode: .fill, placeholderIcon: "person.fill")
+                                    .frame(width: 112, height: 112)
+                                    .clipShape(Circle())
+                                Text(rel.name)
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundColor(.white)
+                                    .lineLimit(2)
+                                    .multilineTextAlignment(.center)
+                                    .frame(width: 112)
+                            }
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(.horizontal, 16)
+            }
+        }
+        .padding(.top, 22)
     }
 
     private func videosSection(_ artist: KanyonArtistPageData) -> some View {

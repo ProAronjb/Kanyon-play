@@ -45,6 +45,20 @@ struct HomeView: View {
                                     title: idx == 0 ? "To get you started" : (idx == 1 ? "Based on your recent listening" : section.title),
                                     tracks: section.tracks
                                 )
+                                .onAppear {
+                                    if section.id == state.homeSections.last?.id {
+                                        state.loadMoreHome()
+                                    }
+                                }
+                            }
+
+                            if state.isLoadingMoreHome {
+                                HStack {
+                                    Spacer()
+                                    ProgressView().tint(KanyonPalette.spotifyGreen)
+                                    Spacer()
+                                }
+                                .padding(.vertical, 12)
                             }
                         }
                         .padding(.top, 10)
@@ -155,7 +169,21 @@ struct HomeView: View {
                                 }
                                 .contentShape(Rectangle())
                                 .onTapGesture {
-                                    state.playTrack(track, in: section.tracks, sourceLabel: "Start listening")
+                                    if !track.videoId.isEmpty {
+                                        state.playTrack(track, in: section.tracks.filter { !$0.videoId.isEmpty }, sourceLabel: "Start listening")
+                                    } else if !track.playlistId.isEmpty || !track.browseId.isEmpty {
+                                        let targetId = track.playlistId.isEmpty ? track.browseId : track.playlistId
+                                        state.openPlaylist(
+                                            KanyonPlaylistItem(
+                                                id: targetId,
+                                                title: track.title,
+                                                author: track.artist,
+                                                thumbnailUrl: track.thumbnailUrl,
+                                                itemCount: "",
+                                                isAlbum: targetId.hasPrefix("MPRE")
+                                            )
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -178,7 +206,21 @@ struct HomeView: View {
                 LazyHStack(alignment: .top, spacing: 14) {
                     ForEach(tracks) { track in
                         Button {
-                            state.playTrack(track, in: tracks, sourceLabel: title)
+                            if !track.videoId.isEmpty {
+                                state.playTrack(track, in: tracks.filter { !$0.videoId.isEmpty }, sourceLabel: title)
+                            } else if !track.playlistId.isEmpty || !track.browseId.isEmpty {
+                                let targetId = track.playlistId.isEmpty ? track.browseId : track.playlistId
+                                state.openPlaylist(
+                                    KanyonPlaylistItem(
+                                        id: targetId,
+                                        title: track.title,
+                                        author: track.artist,
+                                        thumbnailUrl: track.thumbnailUrl,
+                                        itemCount: "",
+                                        isAlbum: targetId.hasPrefix("MPRE")
+                                    )
+                                )
+                            }
                         } label: {
                             VStack(alignment: .leading, spacing: 7) {
                                 CachedAsyncImage(

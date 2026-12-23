@@ -1,21 +1,42 @@
 import SwiftUI
+import UIKit
 import KanyonCore
 
 struct SettingsSheet: View {
     @EnvironmentObject private var state: AppState
     @Environment(\.dismiss) private var dismiss
     @State private var showAppLog = false
+    @State private var exportURL: URL?
+    @State private var showShareSheet = false
 
     var body: some View {
         NavigationView {
             Form {
+                Section {
+                    HStack(spacing: 12) {
+                        Image("KanyonLogo")
+                            .resizable()
+                            .scaledToFit()
+                            .frame(width: 48, height: 48)
+                            .cornerRadius(11)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Kanyon Play")
+                                .font(.headline)
+                            Text("v2.8.0 · iOS")
+                                .font(.caption)
+                                .foregroundColor(.secondary)
+                        }
+                    }
+                    .padding(.vertical, 4)
+                }
+
                 if let account = state.account {
-                    Section {
+                    Section("Account") {
                         HStack(spacing: 12) {
-                            UserAvatarBadge(account: account, size: 46)
+                            UserAvatarBadge(account: account, size: 42)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(account.name)
-                                    .font(.headline)
+                                    .font(.subheadline.weight(.semibold))
                                 if !account.email.isEmpty {
                                     Text(account.email)
                                         .font(.caption)
@@ -23,7 +44,7 @@ struct SettingsSheet: View {
                                 }
                             }
                         }
-                        .padding(.vertical, 4)
+                        .padding(.vertical, 2)
                     }
                 }
 
@@ -43,6 +64,9 @@ struct SettingsSheet: View {
                     }
                     Button("App log") {
                         showAppLog = true
+                    }
+                    Button("Export Log") {
+                        exportLogFile()
                     }
                 }
 
@@ -83,6 +107,11 @@ struct SettingsSheet: View {
                     .navigationTitle("App log")
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar {
+                        ToolbarItem(placement: .navigationBarLeading) {
+                            Button("Export") {
+                                exportLogFile()
+                            }
+                        }
                         ToolbarItem(placement: .navigationBarTrailing) {
                             Button("Close") { showAppLog = false }
                         }
@@ -90,7 +119,35 @@ struct SettingsSheet: View {
                 }
                 .navigationViewStyle(.stack)
             }
+            .sheet(isPresented: $showShareSheet) {
+                if let url = exportURL {
+                    ActivityShareView(items: [url])
+                }
+            }
         }
         .navigationViewStyle(.stack)
     }
+
+    private func exportLogFile() {
+        let logText = KanyonCore.shared.getLogText()
+        let fileName = "kanyonplay-log-\(Int(Date().timeIntervalSince1970)).txt"
+        let tempURL = FileManager.default.temporaryDirectory.appendingPathComponent(fileName)
+        do {
+            try logText.write(to: tempURL, atomically: true, encoding: .utf8)
+            exportURL = tempURL
+            showShareSheet = true
+        } catch {
+            // Ignore write failure cleanly.
+        }
+    }
+}
+
+private struct ActivityShareView: UIViewControllerRepresentable {
+    let items: [Any]
+
+    func makeUIViewController(context: Context) -> UIActivityViewController {
+        UIActivityViewController(activityItems: items, applicationActivities: nil)
+    }
+
+    func updateUIViewController(_ uiViewController: UIActivityViewController, context: Context) {}
 }

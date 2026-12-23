@@ -14,9 +14,11 @@ struct AuthGateView: View {
             VStack(spacing: 24) {
                 Spacer()
 
-                Image(systemName: "waveform.circle.fill")
-                    .font(.system(size: 72))
-                    .foregroundColor(Color(red: 0x1E / 255.0, green: 0xD7 / 255.0, blue: 0x60 / 255.0))
+                Image("KanyonLogo")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 96, height: 96)
+                    .cornerRadius(22)
 
                 VStack(spacing: 8) {
                     Text("Kanyon Play")

@@ -29,8 +29,9 @@ struct NowPlayingSheet: View {
             .ignoresSafeArea()
 
             if let track = state.currentTrack {
-                ScrollView(showsIndicators: false) {
-                    VStack(spacing: 18) {
+                GeometryReader { proxy in
+                    ScrollView(showsIndicators: false) {
+                        VStack(spacing: 18) {
                         // Top bar
                         HStack {
                             Button {
@@ -78,13 +79,13 @@ struct NowPlayingSheet: View {
                             }
                         )
 
-                        // Crisp 720x720 artwork
+                        // Crisp 720x720 artwork clamped to screen width
+                        let artSize = min(332, max(200, proxy.size.width - 44))
                         CachedAsyncImage(
                             urlString: track.highResThumbnailUrl,
                             contentMode: track.isVideo ? .fit : .fill
                         )
-                        .frame(maxWidth: 332, maxHeight: 332)
-                        .aspectRatio(1, contentMode: .fit)
+                        .frame(width: artSize, height: artSize)
                         .background(Color.black.opacity(0.25))
                         .cornerRadius(10)
                         .clipped()
@@ -228,6 +229,7 @@ struct NowPlayingSheet: View {
 
                         Spacer(minLength: 32)
                     }
+                    .frame(width: proxy.size.width)
                     .padding(.top, 8)
                 }
                 .coordinateSpace(name: "nowPlayingScroll")
@@ -237,6 +239,8 @@ struct NowPlayingSheet: View {
                         showStickyHeader = shouldPin
                     }
                 }
+                }
+                .clipped()
 
                 // Sticky compact header on scroll
                 if showStickyHeader {
