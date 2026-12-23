@@ -169,8 +169,8 @@ struct HomeView: View {
                                 }
                                 .contentShape(Rectangle())
                                 .onTapGesture {
-                                    if !track.videoId.isEmpty {
-                                        state.playTrack(track, in: section.tracks.filter { !$0.videoId.isEmpty }, sourceLabel: "Start listening")
+                                    if !track.id.isEmpty {
+                                        state.playTrack(track, in: section.tracks.filter { !$0.id.isEmpty }, sourceLabel: "Start listening")
                                     } else if !track.playlistId.isEmpty || !track.browseId.isEmpty {
                                         let targetId = track.playlistId.isEmpty ? track.browseId : track.playlistId
                                         state.openPlaylist(
@@ -206,8 +206,8 @@ struct HomeView: View {
                 LazyHStack(alignment: .top, spacing: 14) {
                     ForEach(tracks) { track in
                         Button {
-                            if !track.videoId.isEmpty {
-                                state.playTrack(track, in: tracks.filter { !$0.videoId.isEmpty }, sourceLabel: title)
+                            if !track.id.isEmpty {
+                                state.playTrack(track, in: tracks.filter { !$0.id.isEmpty }, sourceLabel: title)
                             } else if !track.playlistId.isEmpty || !track.browseId.isEmpty {
                                 let targetId = track.playlistId.isEmpty ? track.browseId : track.playlistId
                                 state.openPlaylist(

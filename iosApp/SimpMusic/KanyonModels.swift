@@ -659,7 +659,7 @@ final class AppState: ObservableObject {
         updateNowPlayingInfo()
 
         KanyonCore.shared.resolveStreamUrl(videoId: track.id) { [weak self] urlString, ytLengthSec, error in
-            let reportedLength = Int(ytLengthSec)
+            let reportedLength = Int(truncating: ytLengthSec)
             Task { @MainActor [weak self] in
                 guard let self, self.currentTrack?.id == track.id else { return }
                 guard let urlString, let url = URL(string: urlString) else {
