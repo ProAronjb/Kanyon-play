@@ -767,7 +767,7 @@ nonisolated final class YouTubeMusicAPI: @unchecked Sendable {
 
     // MARK: - Native LRCLIB Lyrics Client
 
-    nonisolated func fetchLyrics(title: String, artist: String, durationSec: Int) async -> (lines: [KanyonLyricLine], synced: Bool) {
+    nonisolated func fetchLyrics(title: String, artist: String, durationSec: Int) async -> (lines: [KanyonLyricItem], synced: Bool) {
         let primaryArtist = artist.split(separator: ",").first.map { String($0).trimmingCharacters(in: .whitespaces) } ?? artist
 
         // 1. /api/get
@@ -794,7 +794,7 @@ nonisolated final class YouTubeMusicAPI: @unchecked Sendable {
         return ([], false)
     }
 
-    nonisolated private func fetchAndParseLRCLIB(url: URL, isArray: Bool) async -> ([KanyonLyricLine], Bool)? {
+    nonisolated private func fetchAndParseLRCLIB(url: URL, isArray: Bool) async -> ([KanyonLyricItem], Bool)? {
         do {
             var req = URLRequest(url: url)
             req.setValue("KanyonPlay/2.8.0 (iOS)", forHTTPHeaderField: "User-Agent")
@@ -817,7 +817,7 @@ nonisolated final class YouTubeMusicAPI: @unchecked Sendable {
                 let lines = plain
                     .split(separator: "\n", omittingEmptySubsequences: false)
                     .enumerated()
-                    .map { KanyonLyricLine(id: $0.offset, startTimeMs: 0, endTimeMs: 0, text: String($0.element)) }
+                    .map { KanyonLyricItem(id: $0.offset, startTimeMs: 0, endTimeMs: 0, text: String($0.element)) }
                     .filter { !$0.text.isEmpty }
                 if !lines.isEmpty { return (lines, false) }
             }
@@ -827,10 +827,10 @@ nonisolated final class YouTubeMusicAPI: @unchecked Sendable {
         return nil
     }
 
-    nonisolated private static func parseLRC(_ text: String) -> [KanyonLyricLine] {
+    nonisolated private static func parseLRC(_ text: String) -> [KanyonLyricItem] {
         let pattern = #"\[(\d{2}):(\d{2})\.(\d{2,3})\]\s*(.*)"#
         guard let regex = try? NSRegularExpression(pattern: pattern) else { return [] }
-        var result: [KanyonLyricLine] = []
+        var result: [KanyonLyricItem] = []
         for rawLine in text.split(separator: "\n") {
             let line = String(rawLine)
             let range = NSRange(line.startIndex..., in: line)
@@ -847,9 +847,9 @@ nonisolated final class YouTubeMusicAPI: @unchecked Sendable {
             let ms = Int64(fracStr) ?? 0
             let normalizedMs = fracStr.count == 2 ? ms * 10 : ms
             let startMs = min * 60_000 + sec * 1_000 + normalizedMs
-            let words = KanyonLyricLine.stripTags(String(line[txtRange]))
+            let words = KanyonLyricItem.stripTags(String(line[txtRange]))
             if !words.isEmpty {
-                result.append(KanyonLyricLine(id: result.count, startTimeMs: startMs, endTimeMs: 0, text: words))
+                result.append(KanyonLyricItem(id: result.count, startTimeMs: startMs, endTimeMs: 0, text: words))
             }
         }
         return result
