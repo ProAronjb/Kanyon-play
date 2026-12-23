@@ -9,6 +9,9 @@ actual fun platformDynamicColorScheme(isDark: Boolean): ColorScheme? = null
 actual fun isWallpaperDynamicColorSupported(): Boolean = false
 
 @Composable
-actual fun SystemBarAppearanceEffect(isDark: Boolean) {
+actual fun SystemBarAppearanceEffect(
+    isDark: Boolean,
+    followSystem: Boolean,
+) {
     // No system bars to adapt on desktop.
 }

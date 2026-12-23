@@ -21,7 +21,10 @@ actual fun platformDynamicColorScheme(isDark: Boolean): ColorScheme? {
 actual fun isWallpaperDynamicColorSupported(): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
 @Composable
-actual fun SystemBarAppearanceEffect(isDark: Boolean) {
+actual fun SystemBarAppearanceEffect(
+    isDark: Boolean,
+    followSystem: Boolean,
+) {
     val view = LocalView.current
     val context = LocalContext.current
     if (!view.isInEditMode) {

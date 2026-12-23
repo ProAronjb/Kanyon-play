@@ -12,11 +12,17 @@ actual fun isLyricsBlurSupported(): Boolean =
     com.maxrave.simpmusic.performance.DevicePerformanceManager.current.enableBlur
 actual fun isWallpaperDynamicColorSupported(): Boolean = false
 @Composable actual fun platformDynamicColorScheme(isDark: Boolean): ColorScheme? = null
-@Composable actual fun SystemBarAppearanceEffect(isDark: Boolean) {
+@Composable actual fun SystemBarAppearanceEffect(
+    isDark: Boolean,
+    followSystem: Boolean,
+) {
     SideEffect {
         com.maxrave.simpmusic.expect.activeWindow()?.overrideUserInterfaceStyle =
-            if (isDark) platform.UIKit.UIUserInterfaceStyle.UIUserInterfaceStyleDark
-            else platform.UIKit.UIUserInterfaceStyle.UIUserInterfaceStyleLight
+            when {
+                followSystem -> platform.UIKit.UIUserInterfaceStyle.UIUserInterfaceStyleUnspecified
+                isDark -> platform.UIKit.UIUserInterfaceStyle.UIUserInterfaceStyleDark
+                else -> platform.UIKit.UIUserInterfaceStyle.UIUserInterfaceStyleLight
+            }
     }
 }
 // Cast receivers are picked from the output sheet (rememberCastReceivers), which is where every

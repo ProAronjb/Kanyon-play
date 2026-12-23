@@ -1,6 +1,7 @@
 package com.maxrave.simpmusic.ui.navigation.graph
 
-import androidx.compose.animation.fadeIn
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
@@ -66,18 +67,10 @@ fun AppNavigationGraph(
     NavHost(
         navController,
         startDestination = startDestination,
-        enterTransition = {
-            fadeIn() + slideInHorizontally { -it }
-        },
-        exitTransition = {
-            fadeOut() + slideOutHorizontally { it }
-        },
-        popEnterTransition = {
-            fadeIn() + slideInHorizontally { -it }
-        },
-        popExitTransition = {
-            fadeOut() + slideOutHorizontally { it }
-        },
+        enterTransition = { EnterTransition.None },
+        exitTransition = { ExitTransition.None },
+        popEnterTransition = { EnterTransition.None },
+        popExitTransition = { ExitTransition.None },
     ) {
         // Bottom bar destinations
         screen<HomeDestination> {

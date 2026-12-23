@@ -794,6 +794,12 @@ internal class LyricsCanvasRepositoryImpl(
 
     override fun getSimpMusicLyrics(videoId: String): Flow<Resource<Lyrics>> =
         flow {
+            // api-lyrics.simpmusic.org disabled (returns 403); route directly to LRCLIB / Spotify lyrics.
+            emit(Resource.Error<Lyrics>("Upstream lyrics endpoint disabled"))
+        }
+
+    private fun unusedLegacyGetSimpMusicLyrics(videoId: String): Flow<Resource<Lyrics>> =
+        flow {
             simpMusicLyrics
                 .getLyrics(videoId)
                 .onSuccess { lyrics ->

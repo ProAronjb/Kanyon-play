@@ -209,7 +209,7 @@ fun AppTheme(
                 style = paletteStyle,
             )
         }
-    SystemBarAppearanceEffect(isDark)
+    SystemBarAppearanceEffect(isDark, followSystem = themeMode == DataStoreManager.THEME_MODE_SYSTEM)
     // Provided outside the theme: typo() below reads them while building the theme's typography.
     CompositionLocalProvider(LocalSystemFont provides systemFont, LocalTextScale provides textSize.scale) {
         MaterialExpressiveTheme(

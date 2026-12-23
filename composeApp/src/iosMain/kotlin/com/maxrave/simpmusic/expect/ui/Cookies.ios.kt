@@ -32,6 +32,15 @@ private object IosCookies : WebViewCookieManager {
         manualCookieHeader = header.trim()
     }
 
+    fun hasYouTubeAuthCookie(): Boolean =
+        cookies.any { cookie ->
+            val domain = cookie.domain.lowercase()
+            val name = cookie.name
+            (domain.contains("youtube.com") || domain.contains("google.com")) &&
+                (name == "SAPISID" || name == "__Secure-3PAPISID" || name == "SID") &&
+                cookie.value.isNotBlank()
+        }
+
     fun refresh(onDone: () -> Unit = {}) {
         WKWebsiteDataStore.defaultDataStore().httpCookieStore.getAllCookies { values ->
             val list = values.orEmpty().filterIsInstance<NSHTTPCookie>()
@@ -96,7 +105,14 @@ actual fun PlatformWebView(
                 override fun webView(webView: WKWebView, didFinishNavigation: WKNavigation?) {
                     IosCookies.refresh {
                         state.value = WebViewState.Finished
-                        callback(webView.URL?.absoluteString.orEmpty())
+                        val currentUrl = webView.URL?.absoluteString.orEmpty()
+                        if (isGoogleOrYouTube && IosCookies.hasYouTubeAuthCookie() &&
+                            currentUrl.contains("youtube.com", ignoreCase = true)
+                        ) {
+                            callback("https://music.youtube.com")
+                        } else {
+                            callback(currentUrl)
+                        }
                     }
                 }
             }
@@ -109,6 +125,7 @@ actual fun PlatformWebView(
                 val config =
                     WKWebViewConfiguration().apply {
                         websiteDataStore = WKWebsiteDataStore.defaultDataStore()
+                        preferences.javaScriptEnabled = true
                     }
                 WKWebView(frame = kotlinx.cinterop.cValue { }, configuration = config).apply {
                     navigationDelegate = linkSafeDelegate
@@ -144,15 +161,10 @@ actual fun PlatformWebView(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Button(
-                    onClick = { openUrl(initUrl) },
+                    onClick = { showImportDialog = true },
                     shape = RoundedCornerShape(8.dp),
                 ) {
-                    Text("Open in Safari")
-                }
-                TextButton(
-                    onClick = { showImportDialog = true },
-                ) {
-                    Text("Import Cookie", color = Color.White)
+                    Text("Paste Cookie")
                 }
             }
         }

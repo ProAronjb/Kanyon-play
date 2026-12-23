@@ -12,4 +12,7 @@ expect fun isWallpaperDynamicColorSupported(): Boolean
 
 /** Keeps the system bar icon appearance in sync with the app theme (Android only; no-op elsewhere). */
 @Composable
-expect fun SystemBarAppearanceEffect(isDark: Boolean)
+expect fun SystemBarAppearanceEffect(
+    isDark: Boolean,
+    followSystem: Boolean = false,
+)

@@ -376,9 +376,6 @@ class SettingsViewModel(
         getSkipSilent()
         getSavedPlaybackState()
         getSendBackToGoogle()
-        getLastCheckForUpdate()
-        getSponsorBlockEnabled()
-        getSponsorBlockCategories()
         getTranslationLanguage()
         getYoutubeSubtitleLanguage()
         getLyricsOffsetMs()
@@ -1469,7 +1466,6 @@ class SettingsViewModel(
     fun getSponsorBlockCategories() {
         viewModelScope.launch {
             dataStoreManager.getSponsorBlockCategories().let {
-                log("getSponsorBlockCategories: $it", LogLevel.WARN)
                 _sponsorBlockCategories.emit(it)
             }
         }

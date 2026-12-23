@@ -120,7 +120,7 @@ class ListenTogetherPlaybackBridge(
                     // through. sync_state answers with where the room actually is.
                     repository.requestSync()
                 }
-                Logger.i(TAG, if (inRoom) "Crossfade suppressed for the room" else "Crossfade restored")
+                // Crossfade restoration logging removed (crossfade is disabled on iOS).
             }
     }
 

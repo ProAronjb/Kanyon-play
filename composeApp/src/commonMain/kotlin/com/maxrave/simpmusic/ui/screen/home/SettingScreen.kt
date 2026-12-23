@@ -944,44 +944,7 @@ fun SettingScreen(
                                 )
                             },
                         )
-                        val detectedTierLabel =
-                            if (performanceProfile.detectedTier == HardwareTier.LOW_TIER) {
-                                "Low-End"
-                            } else {
-                                "High Quality"
-                            }
-                        val ramGbText =
-                            ((performanceProfile.hardwareInfo.totalRamGb * 10.0).toInt() / 10.0).toString()
-                        val performanceSubtitle =
-                            if (performanceProfile.overrideMode == PerformanceOverride.AUTO) {
-                                "Auto ($detectedTierLabel · $ramGbText GB RAM)"
-                            } else {
-                                performanceProfile.overrideMode.label
-                            }
-                        SettingItem(
-                            title = "Performance Profile",
-                            subtitle = performanceSubtitle,
-                            onClick = {
-                                val options = PerformanceOverride.entries
-                                viewModel.setAlertData(
-                                    SettingAlertState(
-                                        title = "Performance Profile",
-                                        selectOne =
-                                            SettingAlertState.SelectData(
-                                                listSelect = options.map { (it == performanceProfile.overrideMode) to it.label },
-                                            ),
-                                        confirm =
-                                            runBlocking { getString(Res.string.change) } to { state ->
-                                                val selected = state.selectOne?.getSelected()
-                                                options.firstOrNull { it.label == selected }?.let {
-                                                    DevicePerformanceManager.setOverride(it)
-                                                }
-                                            },
-                                        dismiss = runBlocking { getString(Res.string.cancel) },
-                                    ),
-                                )
-                            },
-                        )
+                        // Performance Profile selector removed — app runs one balanced mode automatically.
                         // The Apple Music treatments ARE the blur — the frosted page behind the player, and
                         // the depth of field on the lyrics — and Modifier.blur is a documented no-op below
                         // Android 12, so on an older device they render as a flat, wrong-looking version of
