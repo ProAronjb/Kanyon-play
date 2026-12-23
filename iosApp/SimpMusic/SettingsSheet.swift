@@ -29,8 +29,10 @@ struct SettingsSheet: View {
                         }
                         Button("Sign out of YouTube Music", role: .destructive) {
                             KanyonCore.shared.logoutYouTube {
-                                state.refreshAuthState()
-                                state.loadHome()
+                                Task { @MainActor in
+                                    state.refreshAuthState()
+                                    state.loadHome()
+                                }
                             }
                         }
                     } else {
@@ -49,7 +51,9 @@ struct SettingsSheet: View {
                         }
                         Button("Disconnect Spotify", role: .destructive) {
                             KanyonCore.shared.logoutSpotify {
-                                state.refreshAuthState()
+                                Task { @MainActor in
+                                    state.refreshAuthState()
+                                }
                             }
                         }
                     } else {
@@ -108,8 +112,10 @@ struct SettingsSheet: View {
             .sheet(isPresented: $showYouTubeLogin) {
                 YouTubeLoginSheet { cookie in
                     KanyonCore.shared.saveYouTubeCookie(cookie: cookie) { _ in
-                        state.refreshAuthState()
-                        state.loadHome()
+                        Task { @MainActor in
+                            state.refreshAuthState()
+                            state.loadHome()
+                        }
                     }
                 }
             }
@@ -126,9 +132,11 @@ struct SettingsSheet: View {
                             let val = spotifyInput.trimmingCharacters(in: .whitespacesAndNewlines)
                             guard !val.isEmpty else { return }
                             KanyonCore.shared.saveSpotifyCookie(spdc: val) { _ in
-                                state.refreshAuthState()
-                                spotifyInput = ""
-                                showSpotifyCookie = false
+                                Task { @MainActor in
+                                    state.refreshAuthState()
+                                    spotifyInput = ""
+                                    showSpotifyCookie = false
+                                }
                             }
                         }
                         .frame(maxWidth: .infinity)

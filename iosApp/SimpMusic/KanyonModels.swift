@@ -34,7 +34,7 @@ enum KanyonTab: String, CaseIterable {
     case library
 }
 
-struct KanyonTrackItem: Identifiable, Equatable {
+struct KanyonTrackItem: Identifiable, Equatable, Sendable {
     let id: String
     let title: String
     let artist: String
@@ -45,7 +45,7 @@ struct KanyonTrackItem: Identifiable, Equatable {
     var isLiked: Bool
     let isExplicit: Bool
 
-    init(from k: KanyonTrack) {
+    nonisolated init(from k: KanyonTrack) {
         self.id = k.videoId
         self.title = k.title
         self.artist = k.artist
@@ -57,7 +57,7 @@ struct KanyonTrackItem: Identifiable, Equatable {
         self.isExplicit = k.isExplicit
     }
 
-    func toKotlin() -> KanyonTrack {
+    nonisolated func toKotlin() -> KanyonTrack {
         KanyonTrack(
             videoId: id,
             title: title,
@@ -72,17 +72,30 @@ struct KanyonTrackItem: Identifiable, Equatable {
     }
 }
 
-struct KanyonHomeSection: Identifiable {
+struct KanyonHomeSection: Identifiable, Sendable {
     let id: String
     let title: String
     let tracks: [KanyonTrackItem]
+
+    nonisolated init(id: String, title: String, tracks: [KanyonTrackItem]) {
+        self.id = id
+        self.title = title
+        self.tracks = tracks
+    }
 }
 
-struct KanyonLyricItem: Identifiable, Equatable {
+struct KanyonLyricItem: Identifiable, Equatable, Sendable {
     let id: Int
     let startTimeMs: Int64
     let endTimeMs: Int64
     let text: String
+
+    nonisolated init(id: Int, startTimeMs: Int64, endTimeMs: Int64, text: String) {
+        self.id = id
+        self.startTimeMs = startTimeMs
+        self.endTimeMs = endTimeMs
+        self.text = text
+    }
 }
 
 enum KanyonPalette {
@@ -172,15 +185,18 @@ final class AppState: ObservableObject {
         isLoadingHome = true
         homeError = nil
         KanyonCore.shared.fetchHome { [weak self] sections, error in
-            guard let self else { return }
-            self.isLoadingHome = false
-            self.homeError = error
-            self.homeSections = sections.enumerated().map { idx, sec in
+            let mapped = sections.enumerated().map { idx, sec in
                 KanyonHomeSection(
                     id: "\(idx)-\(sec.title)",
                     title: sec.title,
                     tracks: sec.tracks.map { KanyonTrackItem(from: $0) }
                 )
+            }
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                self.isLoadingHome = false
+                self.homeError = error
+                self.homeSections = mapped
             }
         }
     }
@@ -197,33 +213,50 @@ final class AppState: ObservableObject {
         isSearching = true
         searchError = nil
         KanyonCore.shared.search(query: trimmed) { [weak self] songs, videos, error in
-            guard let self else { return }
-            self.isSearching = false
-            self.searchError = error
-            self.searchSongs = songs.map { KanyonTrackItem(from: $0) }
-            self.searchVideos = videos.map { KanyonTrackItem(from: $0) }
+            let mappedSongs = songs.map { KanyonTrackItem(from: $0) }
+            let mappedVideos = videos.map { KanyonTrackItem(from: $0) }
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                self.isSearching = false
+                self.searchError = error
+                self.searchSongs = mappedSongs
+                self.searchVideos = mappedVideos
+            }
         }
     }
 
     func loadLibrary() {
         isLoadingLibrary = true
         KanyonCore.shared.fetchLikedSongs { [weak self] tracks in
-            guard let self else { return }
-            self.isLoadingLibrary = false
-            self.likedSongs = tracks.map { KanyonTrackItem(from: $0) }
+            let mapped = tracks.map { KanyonTrackItem(from: $0) }
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                self.isLoadingLibrary = false
+                self.likedSongs = mapped
+            }
         }
     }
 
     func refreshAuthState() {
         KanyonCore.shared.isYouTubeLoggedIn { [weak self] logged in
-            self?.isYouTubeLoggedIn = logged.boolValue
+            let isLogged = logged.boolValue
+            Task { @MainActor [weak self] in
+                self?.isYouTubeLoggedIn = isLogged
+            }
         }
         KanyonCore.shared.isSpotifyLoggedIn { [weak self] logged in
-            self?.isSpotifyLoggedIn = logged.boolValue
+            let isLogged = logged.boolValue
+            Task { @MainActor [weak self] in
+                self?.isSpotifyLoggedIn = isLogged
+            }
         }
         KanyonCore.shared.getSpotifyPreferences { [weak self] lyricsOn, canvasOn in
-            self?.spotifyLyricsEnabled = lyricsOn.boolValue
-            self?.spotifyCanvasEnabled = canvasOn.boolValue
+            let lyricsEnabled = lyricsOn.boolValue
+            let canvasEnabled = canvasOn.boolValue
+            Task { @MainActor [weak self] in
+                self?.spotifyLyricsEnabled = lyricsEnabled
+                self?.spotifyCanvasEnabled = canvasEnabled
+            }
         }
     }
 
@@ -251,49 +284,51 @@ final class AppState: ObservableObject {
         updateNowPlayingInfo()
 
         KanyonCore.shared.resolveStreamUrl(videoId: track.id) { [weak self] urlString, error in
-            guard let self, self.currentTrack?.id == track.id else { return }
-            guard let urlString, let url = URL(string: urlString) else {
-                self.isBuffering = false
-                self.playbackError = error ?? "Unable to play stream"
-                return
-            }
-
-            let session = AVAudioSession.sharedInstance()
-            try? session.setCategory(.playback, mode: .default)
-            try? session.setActive(true)
-
-            let item = AVPlayerItem(url: url)
-            item.preferredForwardBufferDuration = 30.0
-            item.canUseNetworkResourcesForLiveStreamingWhilePaused = true
-
-            if let endObserver = self.endObserver {
-                NotificationCenter.default.removeObserver(endObserver)
-            }
-            self.endObserver = NotificationCenter.default.addObserver(
-                forName: .AVPlayerItemDidPlayToEndTime,
-                object: item,
-                queue: .main
-            ) { [weak self] _ in
-                Task { @MainActor in
-                    self?.playNext()
+            Task { @MainActor [weak self] in
+                guard let self, self.currentTrack?.id == track.id else { return }
+                guard let urlString, let url = URL(string: urlString) else {
+                    self.isBuffering = false
+                    self.playbackError = error ?? "Unable to play stream"
+                    return
                 }
-            }
 
-            if self.player == nil {
-                let p = AVPlayer(playerItem: item)
-                p.automaticallyWaitsToMinimizeStalling = true
-                self.player = p
-            } else {
-                self.player?.automaticallyWaitsToMinimizeStalling = true
-                self.player?.replaceCurrentItem(with: item)
-            }
+                let session = AVAudioSession.sharedInstance()
+                try? session.setCategory(.playback, mode: .default)
+                try? session.setActive(true)
 
-            self.player?.play()
-            self.isBuffering = false
-            self.isPlaying = true
-            self.attachTimeObserver()
-            self.updateNowPlayingInfo()
-            self.fetchExtras(for: track)
+                let item = AVPlayerItem(url: url)
+                item.preferredForwardBufferDuration = 30.0
+                item.canUseNetworkResourcesForLiveStreamingWhilePaused = true
+
+                if let endObserver = self.endObserver {
+                    NotificationCenter.default.removeObserver(endObserver)
+                }
+                self.endObserver = NotificationCenter.default.addObserver(
+                    forName: .AVPlayerItemDidPlayToEndTime,
+                    object: item,
+                    queue: .main
+                ) { [weak self] _ in
+                    Task { @MainActor in
+                        self?.playNext()
+                    }
+                }
+
+                if self.player == nil {
+                    let p = AVPlayer(playerItem: item)
+                    p.automaticallyWaitsToMinimizeStalling = true
+                    self.player = p
+                } else {
+                    self.player?.automaticallyWaitsToMinimizeStalling = true
+                    self.player?.replaceCurrentItem(with: item)
+                }
+
+                self.player?.play()
+                self.isBuffering = false
+                self.isPlaying = true
+                self.attachTimeObserver()
+                self.updateNowPlayingInfo()
+                self.fetchExtras(for: track)
+            }
         }
     }
 
@@ -306,18 +341,24 @@ final class AppState: ObservableObject {
             durationSeconds: Int32(track.durationSeconds),
             useSpotifyLyrics: spotifyLyricsEnabled
         ) { [weak self] lines, synced in
-            guard let self, self.currentTrack?.id == track.id else { return }
-            self.isLoadingLyrics = false
-            self.lyricsAreSynced = synced.boolValue
-            self.lyrics = lines.enumerated().map { idx, line in
+            let isSynced = synced.boolValue
+            let mapped = lines.enumerated().map { idx, line in
                 KanyonLyricItem(id: idx, startTimeMs: line.startTimeMs, endTimeMs: line.endTimeMs, text: line.text)
+            }
+            Task { @MainActor [weak self] in
+                guard let self, self.currentTrack?.id == track.id else { return }
+                self.isLoadingLyrics = false
+                self.lyricsAreSynced = isSynced
+                self.lyrics = mapped
             }
         }
 
         if spotifyCanvasEnabled {
             KanyonCore.shared.fetchCanvasUrl(videoId: track.id, durationSeconds: Int32(track.durationSeconds)) { [weak self] url in
-                guard let self, self.currentTrack?.id == track.id else { return }
-                self.canvasUrl = url
+                Task { @MainActor [weak self] in
+                    guard let self, self.currentTrack?.id == track.id else { return }
+                    self.canvasUrl = url
+                }
             }
         }
     }
@@ -369,7 +410,9 @@ final class AppState: ObservableObject {
             currentTrack?.isLiked = newLiked
         }
         KanyonCore.shared.toggleLike(track: track.toKotlin(), liked: newLiked) { [weak self] _ in
-            self?.loadLibrary()
+            Task { @MainActor [weak self] in
+                self?.loadLibrary()
+            }
         }
     }
 
@@ -432,7 +475,7 @@ final class AppState: ObservableObject {
             MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
             return
         }
-        var info: [String: Any] = [
+        let info: [String: Any] = [
             MPMediaItemPropertyTitle: track.title,
             MPMediaItemPropertyArtist: track.artist,
             MPMediaItemPropertyAlbumTitle: track.album,
