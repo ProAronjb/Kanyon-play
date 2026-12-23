@@ -220,13 +220,13 @@ struct NowPlayingSheet: View {
                         // Lyrics Preview Card
                         lyricsPreviewCard
 
-                        // About the artist card
+                        // Credits card
+                        creditsCard(track: track)
+
+                        // About the artist card (below Credits, always visible when artist resolved)
                         if let artist = state.currentArtistBrief {
                             aboutArtistCard(artist)
                         }
-
-                        // Credits card
-                        creditsCard(track: track)
 
                         Spacer(minLength: 32)
                     }
@@ -361,15 +361,16 @@ struct NowPlayingSheet: View {
                         }
                     }
                     Spacer()
+                    let isFollowing = state.isArtistFollowed(artist.id)
                     Button {
                         state.toggleSubscribe(
                             artistId: artist.id,
                             name: artist.name,
                             thumbnailUrl: artist.bannerUrl,
-                            currentlySubscribed: artist.isSubscribed
+                            currentlySubscribed: isFollowing
                         )
                     } label: {
-                        Text(artist.isSubscribed ? "Following" : "Follow")
+                        Text(isFollowing ? "Following" : "Follow")
                             .font(.subheadline.bold())
                             .foregroundColor(.white)
                             .padding(.horizontal, 18)
@@ -443,8 +444,9 @@ struct NowPlayingSheet: View {
         .padding(.horizontal, 16)
         .contentShape(Rectangle())
         .onTapGesture {
-            if !track.artistId.isEmpty {
-                state.openArtist(channelId: track.artistId)
+            let targetId = !track.artistId.isEmpty ? track.artistId : (state.currentArtistBrief?.id ?? "")
+            if !targetId.isEmpty {
+                state.openArtist(channelId: targetId)
             }
         }
     }

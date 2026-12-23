@@ -179,7 +179,7 @@ struct ArtistDetailView: View {
                         .overlay(RoundedRectangle(cornerRadius: 5).stroke(Color.white.opacity(0.5), lineWidth: 1))
                 }
 
-                let isFollowing = artist.isSubscribed || state.followedArtists.contains(where: { $0.id == artist.id })
+                let isFollowing = state.isArtistFollowed(artist.id) || artist.isSubscribed
                 Button {
                     state.toggleSubscribe(
                         artistId: artist.id,
