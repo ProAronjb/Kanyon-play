@@ -62,7 +62,7 @@ struct HomeView: View {
                             }
                         }
                         .padding(.top, 10)
-                        .padding(.bottom, 16)
+                        .padding(.bottom, 136)
                     }
                 }
             }

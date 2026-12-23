@@ -65,6 +65,7 @@ struct MiniPlayerView: View {
             .cornerRadius(8)
             .padding(.horizontal, 8)
             .padding(.bottom, 4)
+            .animation(.easeInOut(duration: 0.3), value: state.currentPalette)
             .contentShape(Rectangle())
             .onTapGesture {
                 state.showNowPlaying = true

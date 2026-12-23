@@ -1,5 +1,4 @@
 import SwiftUI
-import KanyonCore
 
 struct PlaylistDetailView: View {
     @EnvironmentObject private var state: AppState
@@ -26,7 +25,7 @@ struct PlaylistDetailView: View {
 
             VStack(spacing: 0) {
                 HStack {
-                    Button { dismiss() } label: {
+                    Button { state.closeOverlays() } label: {
                         Image(systemName: "chevron.left")
                             .font(.system(size: 18, weight: .semibold))
                             .foregroundColor(.white)
@@ -151,7 +150,6 @@ struct PlaylistDetailView: View {
                                         }
                                         if !track.artistId.isEmpty {
                                             Button("Go to Artist") {
-                                                dismiss()
                                                 state.openArtist(channelId: track.artistId)
                                             }
                                         }
@@ -169,7 +167,7 @@ struct PlaylistDetailView: View {
                                 }
                             }
 
-                            Spacer(minLength: 80)
+                            Spacer(minLength: 140)
                         }
                         .frame(width: proxy.size.width, alignment: .leading)
                     }
@@ -190,16 +188,14 @@ struct PlaylistDetailView: View {
             return
         }
         isLoading = true
-        KanyonCore.shared.fetchPlaylistTracks(playlistId: item.id) { fetched, error in
-            let mapped = fetched.map { KanyonTrackItem(from: $0) }
-            Task { @MainActor in
-                self.tracks = mapped
-                self.errorMessage = error
-                self.isLoading = false
-                if !item.thumbnailUrl.isEmpty,
-                   let img = await ImageCache.shared.loadImage(from: item.thumbnailUrl) {
-                    self.palette = await ArtworkColorCache.shared.palette(for: "pl-\(item.id)", image: img)
-                }
+        Task {
+            let detail = await YouTubeMusicAPI.shared.fetchPlaylistOrAlbum(id: item.id)
+            self.tracks = detail.tracks
+            self.errorMessage = detail.tracks.isEmpty ? "No tracks found" : nil
+            self.isLoading = false
+            let cover = item.thumbnailUrl.isEmpty ? detail.thumbnailUrl : item.thumbnailUrl
+            if !cover.isEmpty, let img = await ImageCache.shared.loadImage(from: cover) {
+                self.palette = await ArtworkColorCache.shared.palette(for: "pl-\(item.id)", image: img)
             }
         }
     }

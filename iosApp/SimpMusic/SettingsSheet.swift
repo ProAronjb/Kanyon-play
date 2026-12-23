@@ -1,6 +1,5 @@
 import SwiftUI
 import UIKit
-import KanyonCore
 
 struct SettingsSheet: View {
     @EnvironmentObject private var state: AppState
@@ -99,7 +98,7 @@ struct SettingsSheet: View {
             .sheet(isPresented: $showAppLog) {
                 NavigationView {
                     ScrollView {
-                        Text(KanyonCore.shared.getLogText())
+                        Text(AppDiagnosticsLog.shared.exportText())
                             .font(.system(.caption, design: .monospaced))
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding()
@@ -129,7 +128,7 @@ struct SettingsSheet: View {
     }
 
     private func exportLogFile() {
-        let logText = KanyonCore.shared.getLogText()
+        let logText = AppDiagnosticsLog.shared.exportText()
         let fileName = "kanyonplay-log-\(Int(Date().timeIntervalSince1970)).txt"
         let tempURL = FileManager.default.temporaryDirectory.appendingPathComponent(fileName)
         do {

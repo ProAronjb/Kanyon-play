@@ -1,6 +1,5 @@
 import SwiftUI
 import AVFAudio
-import KanyonCore
 
 final class AppDelegate: NSObject, UIApplicationDelegate {
     func application(_ application: UIApplication,
@@ -9,7 +8,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
             let session = AVAudioSession.sharedInstance()
             try session.setCategory(.playback, mode: .default)
         } catch {
-            // Retried when playback starts.
+            AppDiagnosticsLog.shared.log("Audio", "Initial AVAudioSession setup skipped: \(error.localizedDescription)")
         }
         return true
     }
@@ -20,10 +19,6 @@ struct SimpMusicApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @Environment(\.scenePhase) private var scenePhase
     @StateObject private var appState = AppState()
-
-    init() {
-        KanyonCore.shared.initialize()
-    }
 
     var body: some Scene {
         WindowGroup {

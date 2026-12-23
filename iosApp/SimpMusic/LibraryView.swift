@@ -135,7 +135,7 @@ struct LibraryView: View {
                             .buttonStyle(.plain)
                         }
                     }
-                    .padding(.bottom, 16)
+                    .padding(.bottom, 136)
                 }
             }
         }

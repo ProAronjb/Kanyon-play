@@ -3,7 +3,6 @@ import AVFoundation
 import MediaPlayer
 import UIKit
 import Combine
-import KanyonCore
 
 enum ThemeMode: String, CaseIterable, Identifiable, Sendable {
     case system = "system"
@@ -56,38 +55,34 @@ struct KanyonTrackItem: Identifiable, Equatable, Sendable {
     let browseId: String
     let playlistId: String
 
-    nonisolated init(from k: KanyonTrack) {
-        self.id = k.videoId
-        self.title = k.title
-        self.artist = k.artist
-        self.artistId = k.artistId
-        self.album = k.album
-        self.thumbnailUrl = k.thumbnailUrl
-        self.highResThumbnailUrl = k.highResThumbnailUrl.isEmpty ? k.thumbnailUrl : k.highResThumbnailUrl
-        self.durationSeconds = Int(k.durationSeconds)
-        self.isVideo = k.isVideo
-        self.isLiked = k.isLiked
-        self.isExplicit = k.isExplicit
-        self.browseId = k.browseId
-        self.playlistId = k.playlistId
-    }
-
-    nonisolated func toKotlin() -> KanyonTrack {
-        KanyonTrack(
-            videoId: id,
-            title: title,
-            artist: artist,
-            artistId: artistId,
-            album: album,
-            thumbnailUrl: thumbnailUrl,
-            highResThumbnailUrl: highResThumbnailUrl,
-            durationSeconds: Int32(durationSeconds),
-            isVideo: isVideo,
-            isLiked: isLiked,
-            isExplicit: isExplicit,
-            browseId: browseId,
-            playlistId: playlistId
-        )
+    nonisolated init(
+        id: String,
+        title: String,
+        artist: String,
+        artistId: String,
+        album: String,
+        thumbnailUrl: String,
+        highResThumbnailUrl: String,
+        durationSeconds: Int,
+        isVideo: Bool,
+        isLiked: Bool,
+        isExplicit: Bool,
+        browseId: String,
+        playlistId: String
+    ) {
+        self.id = id
+        self.title = title
+        self.artist = artist
+        self.artistId = artistId
+        self.album = album
+        self.thumbnailUrl = thumbnailUrl
+        self.highResThumbnailUrl = highResThumbnailUrl.isEmpty ? thumbnailUrl : highResThumbnailUrl
+        self.durationSeconds = durationSeconds
+        self.isVideo = isVideo
+        self.isLiked = isLiked
+        self.isExplicit = isExplicit
+        self.browseId = browseId
+        self.playlistId = playlistId
     }
 }
 
@@ -110,12 +105,12 @@ struct KanyonArtistItem: Identifiable, Equatable, Sendable {
     let subscribers: String
     var isSubscribed: Bool
 
-    nonisolated init(from k: KanyonArtist) {
-        self.id = k.channelId
-        self.name = k.name
-        self.thumbnailUrl = k.thumbnailUrl
-        self.subscribers = k.subscribers
-        self.isSubscribed = k.isSubscribed
+    nonisolated init(id: String, name: String, thumbnailUrl: String, subscribers: String, isSubscribed: Bool) {
+        self.id = id
+        self.name = name
+        self.thumbnailUrl = thumbnailUrl
+        self.subscribers = subscribers
+        self.isSubscribed = isSubscribed
     }
 }
 
@@ -135,15 +130,6 @@ struct KanyonPlaylistItem: Identifiable, Equatable, Sendable {
         self.itemCount = itemCount
         self.isAlbum = isAlbum
     }
-
-    nonisolated init(from k: KanyonPlaylist) {
-        self.id = k.browseId
-        self.title = k.title
-        self.author = k.author
-        self.thumbnailUrl = k.thumbnailUrl
-        self.itemCount = k.itemCount
-        self.isAlbum = k.isAlbum
-    }
 }
 
 struct KanyonMoodChip: Identifiable, Equatable, Sendable {
@@ -152,11 +138,11 @@ struct KanyonMoodChip: Identifiable, Equatable, Sendable {
     let params: String
     let colorHex: UInt32
 
-    nonisolated init(from k: KanyonMoodItem) {
-        self.id = "\(k.title)-\(k.params)"
-        self.title = k.title
-        self.params = k.params
-        self.colorHex = UInt32(truncatingIfNeeded: k.stripeColor)
+    nonisolated init(id: String, title: String, params: String, colorHex: UInt32) {
+        self.id = id
+        self.title = title
+        self.params = params
+        self.colorHex = colorHex
     }
 }
 
@@ -170,10 +156,10 @@ struct KanyonAccountInfo: Sendable, Equatable {
         return trimmed.first.map { String($0).uppercased() } ?? "A"
     }
 
-    nonisolated init(from k: KanyonAccount) {
-        self.name = k.name
-        self.email = k.email
-        self.avatarUrl = k.avatarUrl
+    nonisolated init(name: String, email: String, avatarUrl: String) {
+        self.name = name
+        self.email = email
+        self.avatarUrl = avatarUrl
     }
 }
 
@@ -189,17 +175,28 @@ struct KanyonArtistPageData: Identifiable, Sendable {
     let videos: [KanyonTrackItem]
     let relatedArtists: [KanyonArtistItem]
 
-    nonisolated init(from k: KanyonArtistPage) {
-        self.id = k.channelId
-        self.name = k.name
-        self.bannerUrl = k.bannerUrl
-        self.subscribers = k.subscribers
-        self.description = k.description
-        self.isSubscribed = k.isSubscribed
-        self.topSongs = k.topSongs.map { KanyonTrackItem(from: $0) }
-        self.albums = k.albums.map { KanyonPlaylistItem(from: $0) }
-        self.videos = k.videos.map { KanyonTrackItem(from: $0) }
-        self.relatedArtists = k.relatedArtists.map { KanyonArtistItem(from: $0) }
+    nonisolated init(
+        id: String,
+        name: String,
+        bannerUrl: String,
+        subscribers: String,
+        description: String,
+        isSubscribed: Bool,
+        topSongs: [KanyonTrackItem],
+        albums: [KanyonPlaylistItem],
+        videos: [KanyonTrackItem],
+        relatedArtists: [KanyonArtistItem]
+    ) {
+        self.id = id
+        self.name = name
+        self.bannerUrl = bannerUrl
+        self.subscribers = subscribers
+        self.description = description
+        self.isSubscribed = isSubscribed
+        self.topSongs = topSongs
+        self.albums = albums
+        self.videos = videos
+        self.relatedArtists = relatedArtists
     }
 }
 
@@ -282,9 +279,6 @@ final class AppState: ObservableObject {
     @Published var focusSearchForArtists = false
     @Published var activeArtistId: String?
     @Published var activePlaylist: KanyonPlaylistItem?
-    @Published var onboardingCompleted: Bool {
-        didSet { UserDefaults.standard.set(onboardingCompleted, forKey: "kanyon.onboardingCompleted") }
-    }
 
     @Published var authChecked = false
     @Published var isYouTubeLoggedIn = false
@@ -333,21 +327,27 @@ final class AppState: ObservableObject {
     private var timeObserverToken: Any?
     private var endObserver: NSObjectProtocol?
     private var statusObservation: NSKeyValueObservation?
+    private var streamTask: Task<Void, Never>?
+    private var extrasTask: Task<Void, Never>?
+    private var artworkTask: Task<Void, Never>?
+    private var searchTask: Task<Void, Never>?
     private var isAppInBackground = false
     private var lastArtworkImage: UIImage?
 
     init() {
         let saved = UserDefaults.standard.string(forKey: "kanyon.themeMode") ?? ThemeMode.dark.rawValue
         self.themeMode = ThemeMode(rawValue: saved) ?? .dark
-        self.onboardingCompleted = UserDefaults.standard.bool(forKey: "kanyon.onboardingCompleted")
         setupRemoteCommands()
         checkAuth()
     }
 
-    func completeOnboarding() {
-        onboardingCompleted = true
-        loadHome()
-        loadLibrary()
+    func setSceneActive(_ active: Bool) {
+        isAppInBackground = !active
+        if active && isPlaying {
+            attachTimeObserver()
+        } else if !active {
+            detachTimeObserver()
+        }
     }
 
     func openArtist(channelId: String) {
@@ -355,16 +355,20 @@ final class AppState: ObservableObject {
         guard !cleaned.isEmpty else { return }
         showNowPlaying = false
         showProfileDrawer = false
+        activePlaylist = nil
         activeArtistId = cleaned
     }
 
     func openPlaylist(_ item: KanyonPlaylistItem) {
         showNowPlaying = false
         showProfileDrawer = false
+        activeArtistId = nil
         activePlaylist = item
     }
 
     func openLikedSongs() {
+        showProfileDrawer = false
+        activeArtistId = nil
         activePlaylist = KanyonPlaylistItem(
             id: "__liked__",
             title: "Liked Songs",
@@ -373,6 +377,11 @@ final class AppState: ObservableObject {
             itemCount: "\(likedSongs.count) songs",
             isAlbum: false
         )
+    }
+
+    func closeOverlays() {
+        activeArtistId = nil
+        activePlaylist = nil
     }
 
     func jumpToQueueIndex(_ index: Int) {
@@ -391,14 +400,6 @@ final class AppState: ObservableObject {
         }
     }
 
-    func moveQueueItem(from source: IndexSet, to destination: Int) {
-        let currentId = currentTrack?.id
-        queue.move(fromOffsets: source, toOffset: destination)
-        if let currentId, let newIdx = queue.firstIndex(where: { $0.id == currentId }) {
-            currentIndex = newIdx
-        }
-    }
-
     func clearUpNext() {
         guard let current = currentTrack else {
             queue = []
@@ -409,94 +410,72 @@ final class AppState: ObservableObject {
         currentIndex = 0
     }
 
-    func setSceneActive(_ active: Bool) {
-        isAppInBackground = !active
-        if active && isPlaying {
-            attachTimeObserver()
-        } else if !active {
-            detachTimeObserver()
-        }
-    }
+    // MARK: Auth
 
     func checkAuth() {
-        KanyonCore.shared.isYouTubeLoggedIn { [weak self] logged in
-            let isLogged = logged.boolValue
-            Task { @MainActor [weak self] in
-                guard let self else { return }
-                self.isYouTubeLoggedIn = isLogged
-                self.authChecked = true
-                if isLogged {
-                    self.loadAccountProfile()
-                    self.loadHome()
-                    self.loadMoods()
-                    self.loadLibrary()
-                }
-            }
+        let logged = YouTubeMusicAPI.shared.isLoggedIn
+        self.isYouTubeLoggedIn = logged
+        self.authChecked = true
+        if logged {
+            loadAccountProfile()
+            loadHome()
+            loadLibrary()
         }
     }
 
     func handleYouTubeLogin(cookie: String) {
-        KanyonCore.shared.saveYouTubeCookie(cookie: cookie) { [weak self] ok in
-            let saved = ok.boolValue
-            Task { @MainActor [weak self] in
-                guard let self, saved else { return }
-                self.isYouTubeLoggedIn = true
-                self.authChecked = true
-                self.loadAccountProfile()
-                self.loadHome()
-                self.loadMoods()
-                self.loadLibrary()
-            }
-        }
+        YouTubeMusicAPI.shared.saveCookie(cookie)
+        self.isYouTubeLoggedIn = true
+        self.authChecked = true
+        loadAccountProfile()
+        loadHome()
+        loadLibrary()
     }
 
     func logout() {
+        streamTask?.cancel()
         player?.pause()
         isPlaying = false
         currentTrack = nil
-        KanyonCore.shared.logoutYouTube { [weak self] in
-            Task { @MainActor [weak self] in
-                guard let self else { return }
-                self.isYouTubeLoggedIn = false
-                self.account = nil
-                self.homeSections = []
-                self.likedSongs = []
-                self.userPlaylists = []
-                self.followedArtists = []
-                self.showSettings = false
-            }
-        }
+        YouTubeMusicAPI.shared.clearCookie()
+        isYouTubeLoggedIn = false
+        account = nil
+        homeSections = []
+        moodChips = []
+        likedSongs = []
+        userPlaylists = []
+        followedArtists = []
+        activeArtistId = nil
+        activePlaylist = nil
+        showSettings = false
     }
 
     func loadAccountProfile() {
-        KanyonCore.shared.fetchAccountProfile { [weak self] profile in
-            let mapped = profile.map { KanyonAccountInfo(from: $0) }
-            Task { @MainActor [weak self] in
-                self?.account = mapped
-            }
+        Task { [weak self] in
+            let info = await YouTubeMusicAPI.shared.fetchAccountProfile()
+            guard let self else { return }
+            self.account = info
         }
     }
+
+    // MARK: Home & Moods
 
     func loadHome(params: String? = nil, filterLabel: String = "All") {
         isLoadingHome = true
         homeError = nil
         homeContinuation = nil
         selectedHomeFilter = filterLabel
-        KanyonCore.shared.fetchHome(params: params) { [weak self] page, error in
-            let cont = page.continuation
-            let mapped = page.sections.enumerated().map { idx, sec in
-                KanyonHomeSection(
-                    id: "\(idx)-\(sec.title)",
-                    title: sec.title,
-                    tracks: sec.tracks.map { KanyonTrackItem(from: $0) }
-                )
+        Task { [weak self] in
+            let page = await YouTubeMusicAPI.shared.fetchHome(params: params)
+            guard let self else { return }
+            self.isLoadingHome = false
+            self.homeSections = page.sections
+            self.homeContinuation = page.continuation
+            if params == nil && !page.moodChips.isEmpty {
+                self.moodChips = page.moodChips
             }
-            Task { @MainActor [weak self] in
-                guard let self else { return }
-                self.isLoadingHome = false
-                self.homeError = error
-                self.homeSections = mapped
-                self.homeContinuation = cont
+            if page.sections.isEmpty {
+                self.homeError = "Could not load home feed. Check your connection and retry."
             }
         }
     }
@@ -504,37 +483,21 @@ final class AppState: ObservableObject {
     func loadMoreHome() {
         guard !isLoadingMoreHome, let cont = homeContinuation, !cont.isEmpty else { return }
         isLoadingMoreHome = true
-        let startIndex = homeSections.count
-        KanyonCore.shared.fetchHomeContinue(continuation: cont) { [weak self] page, _ in
-            let nextCont = page.continuation
-            let mapped = page.sections.enumerated().map { idx, sec in
-                KanyonHomeSection(
-                    id: "\(startIndex + idx)-\(sec.title)",
-                    title: sec.title,
-                    tracks: sec.tracks.map { KanyonTrackItem(from: $0) }
-                )
-            }
-            Task { @MainActor [weak self] in
-                guard let self else { return }
-                self.isLoadingMoreHome = false
-                self.homeContinuation = nextCont
-                if !mapped.isEmpty {
-                    self.homeSections.append(contentsOf: mapped)
-                }
+        Task { [weak self] in
+            let page = await YouTubeMusicAPI.shared.fetchHome(continuation: cont)
+            guard let self else { return }
+            self.isLoadingMoreHome = false
+            self.homeContinuation = page.continuation
+            if !page.sections.isEmpty {
+                self.homeSections.append(contentsOf: page.sections)
             }
         }
     }
 
-    func loadMoods() {
-        KanyonCore.shared.fetchMoods { [weak self] moods in
-            let mapped = moods.map { KanyonMoodChip(from: $0) }
-            Task { @MainActor [weak self] in
-                self?.moodChips = mapped
-            }
-        }
-    }
+    // MARK: Parallel Search
 
     func performSearch(query: String) {
+        searchTask?.cancel()
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
         if trimmed.isEmpty {
             searchArtists = []
@@ -548,46 +511,29 @@ final class AppState: ObservableObject {
         }
         isSearching = true
         searchError = nil
-        KanyonCore.shared.search(query: trimmed) { [weak self] result, error in
-            let artists = result.artists.map { KanyonArtistItem(from: $0) }
-            let songs = result.songs.map { KanyonTrackItem(from: $0) }
-            let videos = result.videos.map { KanyonTrackItem(from: $0) }
-            let albums = result.albums.map { KanyonPlaylistItem(from: $0) }
-            let playlists = result.playlists.map { KanyonPlaylistItem(from: $0) }
-            Task { @MainActor [weak self] in
-                guard let self else { return }
-                self.isSearching = false
-                self.searchError = error
-                self.searchArtists = artists
-                self.searchSongs = songs
-                self.searchVideos = videos
-                self.searchAlbums = albums
-                self.searchPlaylists = playlists
-            }
+        searchTask = Task { [weak self] in
+            let result = await YouTubeMusicAPI.shared.search(query: trimmed)
+            guard let self, !Task.isCancelled else { return }
+            self.isSearching = false
+            self.searchArtists = result.artists
+            self.searchSongs = result.songs
+            self.searchVideos = result.videos
+            self.searchAlbums = result.albums
+            self.searchPlaylists = result.playlists
         }
     }
 
+    // MARK: Library
+
     func loadLibrary() {
         isLoadingLibrary = true
-        KanyonCore.shared.fetchLikedSongs { [weak self] tracks in
-            let mapped = tracks.map { KanyonTrackItem(from: $0) }
-            Task { @MainActor [weak self] in
-                guard let self else { return }
-                self.isLoadingLibrary = false
-                self.likedSongs = mapped
-            }
-        }
-        KanyonCore.shared.fetchUserPlaylists { [weak self] pls in
-            let mapped = pls.map { KanyonPlaylistItem(from: $0) }
-            Task { @MainActor [weak self] in
-                self?.userPlaylists = mapped
-            }
-        }
-        KanyonCore.shared.fetchFollowedArtists { [weak self] artists in
-            let mapped = artists.map { KanyonArtistItem(from: $0) }
-            Task { @MainActor [weak self] in
-                self?.followedArtists = mapped
-            }
+        Task { [weak self] in
+            let lib = await YouTubeMusicAPI.shared.fetchUserLibrary()
+            guard let self else { return }
+            self.isLoadingLibrary = false
+            self.likedSongs = lib.likedSongs
+            self.userPlaylists = lib.playlists
+            self.followedArtists = lib.artists
         }
     }
 
@@ -597,17 +543,18 @@ final class AppState: ObservableObject {
             completion(false)
             return
         }
-        KanyonCore.shared.createYouTubePlaylist(title: trimmed) { [weak self] id, _ in
+        Task { [weak self] in
+            let id = await YouTubeMusicAPI.shared.createPlaylist(title: trimmed)
             let ok = id != nil
-            Task { @MainActor [weak self] in
-                if ok { self?.loadLibrary() }
-                completion(ok)
-            }
+            if ok { self?.loadLibrary() }
+            completion(ok)
         }
     }
 
     func addTrack(_ track: KanyonTrackItem, toPlaylist playlistId: String) {
-        KanyonCore.shared.addTrackToYouTubePlaylist(playlistId: playlistId, videoId: track.id) { _ in }
+        Task {
+            _ = await YouTubeMusicAPI.shared.addTrackToPlaylist(playlistId: playlistId, videoId: track.id)
+        }
     }
 
     func toggleSubscribe(artistId: String, name: String, thumbnailUrl: String, currentlySubscribed: Bool) {
@@ -615,17 +562,13 @@ final class AppState: ObservableObject {
         if currentArtistBrief?.id == artistId {
             currentArtistBrief?.isSubscribed = newState
         }
-        KanyonCore.shared.toggleSubscribeArtist(
-            channelId: artistId,
-            name: name,
-            thumbnailUrl: thumbnailUrl,
-            subscribed: newState
-        ) { [weak self] _ in
-            Task { @MainActor [weak self] in
-                self?.loadLibrary()
-            }
+        Task { [weak self] in
+            let ok = await YouTubeMusicAPI.shared.toggleSubscribe(channelId: artistId, subscribed: newState)
+            if ok { self?.loadLibrary() }
         }
     }
+
+    // MARK: Playback (Instant Tap Switch)
 
     func playTrack(_ track: KanyonTrackItem, in newQueue: [KanyonTrackItem], sourceLabel: String = "Kanyon Play Radio") {
         queue = newQueue
@@ -635,17 +578,21 @@ final class AppState: ObservableObject {
     }
 
     private func startPlayback(of track: KanyonTrackItem) {
-        // Immediately reset time/duration so previous track's duration never lingers.
+        // Cancel any previous in-flight requests so rapid tapping never races.
+        streamTask?.cancel()
+        extrasTask?.cancel()
+        artworkTask?.cancel()
         statusObservation?.invalidate()
         statusObservation = nil
         detachTimeObserver()
 
+        // Instant UI feedback before network returns.
         currentTrack = track
         playbackError = nil
         isBuffering = true
         isPlaying = false
         currentTimeSec = 0
-        durationSec = 0
+        durationSec = Double(max(0, track.durationSeconds))
         lyrics = []
         currentArtistBrief = nil
         lastArtworkImage = nil
@@ -654,141 +601,132 @@ final class AppState: ObservableObject {
             currentTrack?.isLiked = true
         }
 
-        // Load artwork + extract dynamic colors in parallel with stream resolution.
+        // Always fetch 720x720 artwork & dynamic palette immediately (even if Now Playing is closed).
         loadArtworkAndPalette(for: track)
         updateNowPlayingInfo()
 
-        KanyonCore.shared.resolveStreamUrl(videoId: track.id) { [weak self] urlString, ytLengthSec, error in
-            let reportedLength = Int(truncating: ytLengthSec)
-            Task { @MainActor [weak self] in
-                guard let self, self.currentTrack?.id == track.id else { return }
-                guard let urlString, let url = URL(string: urlString) else {
-                    self.isBuffering = false
-                    self.playbackError = error ?? "Unable to play stream"
-                    return
-                }
-
-                let session = AVAudioSession.sharedInstance()
-                try? session.setCategory(.playback, mode: .default)
-                try? session.setActive(true)
-
-                let headers: [String: String] = [
-                    "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 15_8_8 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/15.8 Mobile/15E148 Safari/604.1",
-                    "Referer": "https://music.youtube.com/",
-                ]
-                let asset = AVURLAsset(url: url, options: ["AVURLAssetHTTPHeaderFieldsKey": headers])
-                let item = AVPlayerItem(asset: asset)
-                // Fast 1–2s startup on 4G.
-                item.preferredForwardBufferDuration = 2.0
-                item.canUseNetworkResourcesForLiveStreamingWhilePaused = true
-
-                let expectedSec = reportedLength > 0 ? reportedLength : track.durationSeconds
-                if expectedSec > 0 {
-                    self.durationSec = Double(expectedSec)
-                }
-
-                if let endObserver = self.endObserver {
-                    NotificationCenter.default.removeObserver(endObserver)
-                }
-                self.endObserver = NotificationCenter.default.addObserver(
-                    forName: .AVPlayerItemDidPlayToEndTime,
-                    object: item,
-                    queue: .main
-                ) { [weak self] _ in
-                    Task { @MainActor in
-                        self?.handleTrackEnded()
-                    }
-                }
-
-                self.statusObservation = item.observe(\.status, options: [.new, .initial]) { [weak self] observed, _ in
-                    let status = observed.status
-                    let rawDuration = observed.duration.seconds
-                    Task { @MainActor [weak self] in
-                        guard let self, self.currentTrack?.id == track.id else { return }
-                        if status == .readyToPlay {
-                            if expectedSec > 0 {
-                                // Clamp fake ~2x durations reported by fragmented YouTube MP4s.
-                                if rawDuration.isFinite && rawDuration > 0 && rawDuration <= Double(expectedSec) * 1.35 {
-                                    self.durationSec = rawDuration
-                                } else {
-                                    self.durationSec = Double(expectedSec)
-                                }
-                            } else if rawDuration.isFinite && rawDuration > 0 {
-                                self.durationSec = rawDuration
-                            }
-                            self.isBuffering = false
-                            self.updateNowPlayingInfo()
-                        } else if status == .failed {
-                            self.isBuffering = false
-                            self.isPlaying = false
-                            self.playbackError = "Playback failed"
-                        }
-                    }
-                }
-
-                if self.player == nil {
-                    let p = AVPlayer(playerItem: item)
-                    p.automaticallyWaitsToMinimizeStalling = false
-                    self.player = p
-                } else {
-                    self.player?.automaticallyWaitsToMinimizeStalling = false
-                    self.player?.replaceCurrentItem(with: item)
-                }
-
-                self.player?.play()
-                self.isPlaying = true
-                self.attachTimeObserver()
-                self.updateNowPlayingInfo()
-                self.fetchExtras(for: track)
+        streamTask = Task { [weak self] in
+            guard let stream = await YouTubeMusicAPI.shared.resolveStream(videoId: track.id),
+                  !Task.isCancelled else {
+                guard let self, !Task.isCancelled, self.currentTrack?.id == track.id else { return }
+                self.isBuffering = false
+                self.playbackError = "Unable to resolve audio stream"
+                return
             }
+
+            guard let self, self.currentTrack?.id == track.id else { return }
+
+            let session = AVAudioSession.sharedInstance()
+            try? session.setCategory(.playback, mode: .default)
+            try? session.setActive(true)
+
+            let asset = AVURLAsset(url: stream.url, options: ["AVURLAssetHTTPHeaderFieldsKey": stream.headers])
+            let item = AVPlayerItem(asset: asset)
+            item.preferredForwardBufferDuration = 2.0
+            item.canUseNetworkResourcesForLiveStreamingWhilePaused = true
+
+            let expectedSec = stream.durationSeconds > 0 ? stream.durationSeconds : track.durationSeconds
+            if expectedSec > 0 {
+                self.durationSec = Double(expectedSec)
+            }
+
+            if let endObserver = self.endObserver {
+                NotificationCenter.default.removeObserver(endObserver)
+            }
+            self.endObserver = NotificationCenter.default.addObserver(
+                forName: .AVPlayerItemDidPlayToEndTime,
+                object: item,
+                queue: .main
+            ) { [weak self] _ in
+                Task { @MainActor in
+                    self?.handleTrackEnded()
+                }
+            }
+
+            self.statusObservation = item.observe(\.status, options: [.new, .initial]) { [weak self] observed, _ in
+                let status = observed.status
+                let rawDuration = observed.duration.seconds
+                Task { @MainActor [weak self] in
+                    guard let self, self.currentTrack?.id == track.id else { return }
+                    if status == .readyToPlay {
+                        if expectedSec > 0 {
+                            // Lock to YouTube's reported length if AVPlayerItem reports invalid or >1.25x fake duration.
+                            if rawDuration.isFinite && rawDuration > 0 && rawDuration <= Double(expectedSec) * 1.25 {
+                                self.durationSec = rawDuration
+                            } else {
+                                self.durationSec = Double(expectedSec)
+                            }
+                        } else if rawDuration.isFinite && rawDuration > 0 {
+                            self.durationSec = rawDuration
+                        }
+                        self.isBuffering = false
+                        self.updateNowPlayingInfo()
+                    } else if status == .failed {
+                        self.isBuffering = false
+                        self.isPlaying = false
+                        self.playbackError = "Playback failed"
+                        AppDiagnosticsLog.shared.log("Player", "AVPlayerItem failed for \(track.id)")
+                    }
+                }
+            }
+
+            if self.player == nil {
+                let p = AVPlayer(playerItem: item)
+                p.automaticallyWaitsToMinimizeStalling = false
+                self.player = p
+            } else {
+                self.player?.automaticallyWaitsToMinimizeStalling = false
+                self.player?.replaceCurrentItem(with: item)
+            }
+
+            self.player?.play()
+            self.isPlaying = true
+            self.attachTimeObserver()
+            self.updateNowPlayingInfo()
+            self.fetchExtras(for: track, durationSec: expectedSec)
         }
     }
 
     private func loadArtworkAndPalette(for track: KanyonTrackItem) {
         let trackId = track.id
         let urlString = track.highResThumbnailUrl
-        Task { [weak self] in
+        artworkTask = Task { [weak self] in
             if let image = await ImageCache.shared.loadImage(from: urlString) {
                 let palette = await ArtworkColorCache.shared.palette(for: trackId, image: image)
-                guard let self, self.currentTrack?.id == trackId else { return }
+                guard let self, !Task.isCancelled, self.currentTrack?.id == trackId else { return }
                 self.lastArtworkImage = image
-                self.currentPalette = palette
+                withAnimation(.easeInOut(duration: 0.3)) {
+                    self.currentPalette = palette
+                }
                 self.updateNowPlayingInfo()
             } else {
-                guard let self, self.currentTrack?.id == trackId else { return }
-                self.currentPalette = .fallback
+                guard let self, !Task.isCancelled, self.currentTrack?.id == trackId else { return }
+                withAnimation(.easeInOut(duration: 0.3)) {
+                    self.currentPalette = .fallback
+                }
             }
         }
     }
 
-    private func fetchExtras(for track: KanyonTrackItem) {
+    private func fetchExtras(for track: KanyonTrackItem, durationSec: Int) {
         isLoadingLyrics = true
-        KanyonCore.shared.fetchLyrics(
-            videoId: track.id,
-            title: track.title,
-            artist: track.artist,
-            durationSeconds: Int32(track.durationSeconds)
-        ) { [weak self] lines, synced in
-            let isSynced = synced.boolValue
-            let mapped = lines.enumerated().map { idx, line in
-                KanyonLyricItem(id: idx, startTimeMs: line.startTimeMs, endTimeMs: line.endTimeMs, text: line.text)
-            }
-            Task { @MainActor [weak self] in
-                guard let self, self.currentTrack?.id == track.id else { return }
-                self.isLoadingLyrics = false
-                self.lyricsAreSynced = isSynced
-                self.lyrics = mapped
-            }
-        }
+        let trackId = track.id
+        extrasTask = Task { [weak self] in
+            async let lyricsResult = YouTubeMusicAPI.shared.fetchLyrics(
+                title: track.title,
+                artist: track.artist,
+                durationSec: durationSec
+            )
+            async let artistResult: KanyonArtistPageData? = track.artistId.isEmpty
+                ? nil
+                : YouTubeMusicAPI.shared.fetchArtistPage(channelId: track.artistId)
 
-        if !track.artistId.isEmpty {
-            KanyonCore.shared.fetchArtistPage(channelId: track.artistId) { [weak self] page in
-                let mapped = page.map { KanyonArtistPageData(from: $0) }
-                Task { @MainActor [weak self] in
-                    guard let self, self.currentTrack?.id == track.id else { return }
-                    self.currentArtistBrief = mapped
-                }
-            }
+            let (lrc, artistPage) = await (lyricsResult, artistResult)
+            guard let self, !Task.isCancelled, self.currentTrack?.id == trackId else { return }
+            self.isLoadingLyrics = false
+            self.lyrics = lrc.lines
+            self.lyricsAreSynced = lrc.synced
+            self.currentArtistBrief = artistPage
         }
     }
 
@@ -841,8 +779,7 @@ final class AppState: ObservableObject {
     func playNext() {
         guard !queue.isEmpty else { return }
         if isShuffled && queue.count > 1 {
-            let next = Int.random(in: 0..<queue.count)
-            currentIndex = next
+            currentIndex = Int.random(in: 0..<queue.count)
         } else {
             currentIndex = (currentIndex + 1) % queue.count
         }
@@ -872,10 +809,9 @@ final class AppState: ObservableObject {
         if currentTrack?.id == track.id {
             currentTrack?.isLiked = newLiked
         }
-        KanyonCore.shared.toggleLike(track: track.toKotlin(), liked: newLiked) { [weak self] _ in
-            Task { @MainActor [weak self] in
-                self?.loadLibrary()
-            }
+        Task { [weak self] in
+            _ = await YouTubeMusicAPI.shared.toggleLike(videoId: track.id, liked: newLiked)
+            self?.loadLibrary()
         }
     }
 
@@ -888,16 +824,12 @@ final class AppState: ObservableObject {
                 guard let self else { return }
                 let sec = time.seconds
                 if sec.isFinite && sec >= 0 {
-                    // Never display time or play past the real clamped duration.
                     if self.durationSec > 0 && sec >= self.durationSec {
                         self.currentTimeSec = self.durationSec
                         self.handleTrackEnded()
                     } else {
                         self.currentTimeSec = sec
                     }
-                }
-                if self.durationSec <= 0, let dur = self.player?.currentItem?.duration.seconds, dur.isFinite, dur > 0 {
-                    self.durationSec = dur
                 }
             }
         }

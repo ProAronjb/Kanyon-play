@@ -1,5 +1,4 @@
 import SwiftUI
-import KanyonCore
 
 private struct ArtistScrollOffsetKey: PreferenceKey {
     static let defaultValue: CGFloat = 0
@@ -59,7 +58,7 @@ struct ArtistDetailView: View {
                                 videosSection(artist)
                             }
 
-                            Spacer(minLength: 90)
+                            Spacer(minLength: 140)
                         }
                         .frame(width: proxy.size.width, alignment: .leading)
                     }
@@ -77,7 +76,7 @@ struct ArtistDetailView: View {
                 // Sticky solid tinted top bar on scroll
                 if showStickyBar {
                     HStack {
-                        Button { dismiss() } label: {
+                        Button { state.closeOverlays() } label: {
                             Image(systemName: "chevron.left")
                                 .font(.system(size: 18, weight: .semibold))
                                 .foregroundColor(.white)
@@ -124,7 +123,7 @@ struct ArtistDetailView: View {
     }
 
     private var backButton: some View {
-        Button { dismiss() } label: {
+        Button { state.closeOverlays() } label: {
             Image(systemName: "chevron.left")
                 .font(.system(size: 17, weight: .semibold))
                 .foregroundColor(.white)
@@ -343,7 +342,6 @@ struct ArtistDetailView: View {
                 .foregroundColor(.white)
 
             Button {
-                dismiss()
                 state.openPlaylist(release)
             } label: {
                 HStack(spacing: 14) {
@@ -397,7 +395,6 @@ struct ArtistDetailView: View {
 
             ForEach(artist.albums.prefix(6)) { album in
                 Button {
-                    dismiss()
                     state.openPlaylist(album)
                 } label: {
                     HStack(spacing: 12) {
@@ -508,15 +505,13 @@ struct ArtistDetailView: View {
 
     private func loadArtist() {
         isLoading = true
-        KanyonCore.shared.fetchArtistPage(channelId: channelId) { page in
-            let mapped = page.map { KanyonArtistPageData(from: $0) }
-            Task { @MainActor in
-                self.artist = mapped
-                self.isLoading = false
-                if let banner = mapped?.bannerUrl, !banner.isEmpty,
-                   let img = await ImageCache.shared.loadImage(from: banner) {
-                    self.palette = await ArtworkColorCache.shared.palette(for: "artist-\(channelId)", image: img)
-                }
+        Task {
+            let page = await YouTubeMusicAPI.shared.fetchArtistPage(channelId: channelId)
+            self.artist = page
+            self.isLoading = false
+            if let banner = page?.bannerUrl, !banner.isEmpty,
+               let img = await ImageCache.shared.loadImage(from: banner) {
+                self.palette = await ArtworkColorCache.shared.palette(for: "artist-\(channelId)", image: img)
             }
         }
     }

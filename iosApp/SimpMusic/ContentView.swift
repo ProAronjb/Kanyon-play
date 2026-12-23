@@ -7,27 +7,36 @@ struct ContentView: View {
 
     var body: some View {
         ZStack(alignment: .bottom) {
-            VStack(spacing: 0) {
-                ZStack {
-                    switch state.selectedTab {
-                    case .home:
-                        HomeView()
-                    case .search:
-                        SearchView()
-                    case .library:
-                        LibraryView()
-                    }
+            ZStack {
+                switch state.selectedTab {
+                case .home:
+                    HomeView()
+                case .search:
+                    SearchView()
+                case .library:
+                    LibraryView()
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
 
+                if let channelId = state.activeArtistId {
+                    ArtistDetailView(channelId: channelId)
+                        .id(channelId)
+                        .preferredColorScheme(.dark)
+                } else if let item = state.activePlaylist {
+                    PlaylistDetailView(item: item)
+                        .id(item.id)
+                        .preferredColorScheme(.dark)
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(KanyonPalette.background(scheme).ignoresSafeArea())
+
+            VStack(spacing: 0) {
                 MiniPlayerView()
-
                 SpotifyBottomBar(
                     selectedTab: $state.selectedTab,
                     showCreatePopup: $state.showCreatePopup
                 )
             }
-            .background(KanyonPalette.background(scheme).ignoresSafeArea())
 
             if state.showCreatePopup {
                 Color.black.opacity(0.45)
@@ -44,6 +53,7 @@ struct ContentView: View {
                         },
                         onAddArtists: {
                             state.showCreatePopup = false
+                            state.closeOverlays()
                             state.focusSearchForArtists = true
                             state.selectedTab = .search
                         }
@@ -62,21 +72,6 @@ struct ContentView: View {
             NowPlayingSheet()
                 .environmentObject(state)
                 .preferredColorScheme(state.themeMode.colorScheme)
-        }
-        .fullScreenCover(isPresented: Binding(
-            get: { state.activeArtistId != nil },
-            set: { if !$0 { state.activeArtistId = nil } }
-        )) {
-            if let channelId = state.activeArtistId {
-                ArtistDetailView(channelId: channelId)
-                    .environmentObject(state)
-                    .preferredColorScheme(.dark)
-            }
-        }
-        .fullScreenCover(item: $state.activePlaylist) { item in
-            PlaylistDetailView(item: item)
-                .environmentObject(state)
-                .preferredColorScheme(.dark)
         }
         .sheet(isPresented: $state.showProfileView) {
             ProfileView()
@@ -198,6 +193,7 @@ private struct CreatePlaylistSheet: View {
 private struct SpotifyBottomBar: View {
     @Binding var selectedTab: KanyonTab
     @Binding var showCreatePopup: Bool
+    @EnvironmentObject private var state: AppState
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
@@ -221,6 +217,7 @@ private struct SpotifyBottomBar: View {
         let isActive = selectedTab == tab && !showCreatePopup
         return Button {
             showCreatePopup = false
+            state.closeOverlays()
             selectedTab = tab
         } label: {
             VStack(spacing: 3) {

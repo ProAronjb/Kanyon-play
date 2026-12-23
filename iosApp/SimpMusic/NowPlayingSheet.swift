@@ -27,6 +27,7 @@ struct NowPlayingSheet: View {
                 endPoint: .bottom
             )
             .ignoresSafeArea()
+            .animation(.easeInOut(duration: 0.3), value: state.currentPalette)
 
             if let track = state.currentTrack {
                 GeometryReader { proxy in

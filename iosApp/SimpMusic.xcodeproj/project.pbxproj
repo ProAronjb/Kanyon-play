@@ -8,7 +8,6 @@
 
 /* Begin PBXBuildFile section */
 		000000000000000000000008 /* SimpMusicApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000007 /* SimpMusicApp.swift */; };
-		00000000000000000000000A /* KanyonCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 000000000000000000000009 /* KanyonCore.framework */; };
 		000000000000000000000017 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000016 /* Assets.xcassets */; };
 		000000000000000000000038 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000039 /* ContentView.swift */; };
 		000000000000000000000040 /* KanyonModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000041 /* KanyonModels.swift */; };
@@ -26,12 +25,12 @@
 		000000000000000000000058 /* QueueSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000059 /* QueueSheet.swift */; };
 		00000000000000000000005A /* ProfileDrawerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000005B /* ProfileDrawerView.swift */; };
 		00000000000000000000005C /* ProfileView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000005D /* ProfileView.swift */; };
+		000000000000000000000060 /* YouTubeMusicAPI.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000061 /* YouTubeMusicAPI.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
 		000000000000000000000006 /* SimpMusic.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; path = SimpMusic.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		000000000000000000000007 /* SimpMusicApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SimpMusicApp.swift; sourceTree = "<group>"; };
-		000000000000000000000009 /* KanyonCore.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = KanyonCore.framework; path = "../iosFramework/build/bin/$(KOTLIN_TARGET)/$(KOTLIN_FRAMEWORK_VARIANT)/KanyonCore.framework"; sourceTree = SOURCE_ROOT; };
 		000000000000000000000016 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		000000000000000000000039 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		000000000000000000000041 /* KanyonModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KanyonModels.swift; sourceTree = "<group>"; };
@@ -49,6 +48,7 @@
 		000000000000000000000059 /* QueueSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QueueSheet.swift; sourceTree = "<group>"; };
 		00000000000000000000005B /* ProfileDrawerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileDrawerView.swift; sourceTree = "<group>"; };
 		00000000000000000000005D /* ProfileView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileView.swift; sourceTree = "<group>"; };
+		000000000000000000000061 /* YouTubeMusicAPI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YouTubeMusicAPI.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -56,7 +56,6 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				00000000000000000000000A /* KanyonCore.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -67,7 +66,6 @@
 			isa = PBXGroup;
 			children = (
 				000000000000000000000003 /* SimpMusic */,
-				000000000000000000000009 /* KanyonCore.framework */,
 				000000000000000000000004 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -78,6 +76,7 @@
 				000000000000000000000007 /* SimpMusicApp.swift */,
 				000000000000000000000039 /* ContentView.swift */,
 				000000000000000000000041 /* KanyonModels.swift */,
+				000000000000000000000061 /* YouTubeMusicAPI.swift */,
 				000000000000000000000043 /* HomeView.swift */,
 				000000000000000000000045 /* SearchView.swift */,
 				000000000000000000000047 /* LibraryView.swift */,
@@ -112,7 +111,6 @@
 			isa = PBXNativeTarget;
 			buildConfigurationList = 000000000000000000000011 /* Build configuration list for PBXNativeTarget "SimpMusic" */;
 			buildPhases = (
-				00000000000000000000000E /* Build Kotlin framework */,
 				00000000000000000000000B /* Sources */,
 				00000000000000000000000C /* Frameworks */,
 				00000000000000000000000D /* Resources */,
@@ -169,21 +167,6 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXShellScriptBuildPhase section */
-		00000000000000000000000E /* Build Kotlin framework */ = {
-			isa = PBXShellScriptBuildPhase;
-			alwaysOutOfDate = 1;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			inputPaths = (
-			);
-			name = "Build Kotlin framework";
-			outputPaths = (
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-			shellPath = /bin/sh;
-			shellScript = "set -eu\nif [ \"${SKIP_KOTLIN_BUILD:-NO}\" = \"YES\" ]; then exit 0; fi\ncd \"$SRCROOT/..\"\nif [ \"$PLATFORM_NAME\" = \"iphonesimulator\" ]; then target=IosSimulatorArm64; else target=IosArm64; fi\npython3 scripts/build-ios-framework.py \":iosFramework:link${CONFIGURATION}Framework${target}\"\n";
-		};
 		000000000000000000000037 /* Set version from catalog */ = {
 			isa = PBXShellScriptBuildPhase;
 			alwaysOutOfDate = 1;
@@ -210,6 +193,7 @@
 				000000000000000000000008 /* SimpMusicApp.swift in Sources */,
 				000000000000000000000038 /* ContentView.swift in Sources */,
 				000000000000000000000040 /* KanyonModels.swift in Sources */,
+				000000000000000000000060 /* YouTubeMusicAPI.swift in Sources */,
 				000000000000000000000042 /* HomeView.swift in Sources */,
 				000000000000000000000044 /* SearchView.swift in Sources */,
 				000000000000000000000046 /* LibraryView.swift in Sources */,
@@ -236,7 +220,6 @@
 				CLANG_ENABLE_MODULES = YES;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
-				KOTLIN_FRAMEWORK_VARIANT = debugFramework;
 				SDKROOT = iphoneos;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
@@ -251,7 +234,6 @@
 				ENABLE_TESTABILITY = NO;
 				GCC_OPTIMIZATION_LEVEL = s;
 				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
-				KOTLIN_FRAMEWORK_VARIANT = releaseFramework;
 				SDKROOT = iphoneos;
 				SWIFT_COMPILATION_MODE = wholemodule;
 				SWIFT_OPTIMIZATION_LEVEL = "-O";
@@ -271,21 +253,11 @@
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEVELOPMENT_TEAM = 45SRB9B35Q;
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
-				FRAMEWORK_SEARCH_PATHS = (
-					"$(inherited)",
-					"$(SRCROOT)/../iosFramework/build/bin/$(KOTLIN_TARGET)/debugFramework",
-				);
 				INFOPLIST_FILE = SimpMusic/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
-				KOTLIN_FRAMEWORK_VARIANT = debugFramework;
-				"KOTLIN_TARGET[sdk=iphoneos*]" = iosArm64;
-				"KOTLIN_TARGET[sdk=iphonesimulator*]" = iosSimulatorArm64;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
 				OTHER_LDFLAGS = (
 					"$(inherited)",
-					"-ObjC",
-					"-lsqlite3",
-					"-lc++",
 					"-Wl,-weak_framework,AVRouting",
 					"-Wl,-weak_framework,Network",
 					"-Wl,-weak_framework,DeviceDiscoveryExtension",
@@ -315,22 +287,12 @@
 				DEVELOPMENT_TEAM = 45SRB9B35Q;
 				ENABLE_TESTABILITY = NO;
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
-				FRAMEWORK_SEARCH_PATHS = (
-					"$(inherited)",
-					"$(SRCROOT)/../iosFramework/build/bin/$(KOTLIN_TARGET)/releaseFramework",
-				);
 				GCC_OPTIMIZATION_LEVEL = s;
 				INFOPLIST_FILE = SimpMusic/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
-				KOTLIN_FRAMEWORK_VARIANT = releaseFramework;
-				"KOTLIN_TARGET[sdk=iphoneos*]" = iosArm64;
-				"KOTLIN_TARGET[sdk=iphonesimulator*]" = iosSimulatorArm64;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
 				OTHER_LDFLAGS = (
 					"$(inherited)",
-					"-ObjC",
-					"-lsqlite3",
-					"-lc++",
 					"-Wl,-weak_framework,AVRouting",
 					"-Wl,-weak_framework,Network",
 					"-Wl,-weak_framework,DeviceDiscoveryExtension",

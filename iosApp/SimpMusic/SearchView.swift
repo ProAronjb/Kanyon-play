@@ -188,7 +188,7 @@ struct SearchView: View {
                     .padding(.horizontal, 16)
                 }
             }
-            .padding(.bottom, 16)
+            .padding(.bottom, 136)
         }
     }
 
@@ -288,7 +288,8 @@ struct SearchView: View {
                     }
                 }
             }
-            .padding(.vertical, 8)
+            .padding(.top, 8)
+            .padding(.bottom, 136)
         }
     }
 
