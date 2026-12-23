@@ -216,8 +216,12 @@ class AvPlayerAdapter internal constructor(
         publishOutputs()
         scope.launch {
             while (isActive) {
-                tick()
-                delay(TICK_MS)
+                if (backend == Backend.NONE || (!playWhenReady && state != PlayerConstants.STATE_BUFFERING)) {
+                    delay(IDLE_TICK_MS)
+                } else {
+                    tick()
+                    delay(TICK_MS)
+                }
             }
         }
     }
@@ -1252,6 +1256,7 @@ class AvPlayerAdapter internal constructor(
     private companion object {
         const val TAG = "AvPlayerAdapter"
         const val TICK_MS = 500L
+        const val IDLE_TICK_MS = 2_000L
         const val PREPARE_LEAD_MS = 1_500L
         const val PLAN_TOLERANCE_MS = 1_000L
         const val READY_TIMEOUT_MS = 8_000L

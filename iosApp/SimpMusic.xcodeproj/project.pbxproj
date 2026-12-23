@@ -8,20 +8,33 @@
 
 /* Begin PBXBuildFile section */
 		000000000000000000000008 /* SimpMusicApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000007 /* SimpMusicApp.swift */; };
-		00000000000000000000000A /* ComposeApp.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 000000000000000000000009 /* ComposeApp.framework */; };
+		00000000000000000000000A /* KanyonCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 000000000000000000000009 /* KanyonCore.framework */; };
 		000000000000000000000017 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000016 /* Assets.xcassets */; };
-		000000000000000000000019 /* Sentry in Frameworks */ = {isa = PBXBuildFile; productRef = 000000000000000000000018 /* Sentry */; };
-		000000000000000000000032 /* CastBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000033 /* CastBridge.swift */; };
 		000000000000000000000038 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000039 /* ContentView.swift */; };
+		000000000000000000000040 /* KanyonModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000041 /* KanyonModels.swift */; };
+		000000000000000000000042 /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000043 /* HomeView.swift */; };
+		000000000000000000000044 /* SearchView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000045 /* SearchView.swift */; };
+		000000000000000000000046 /* LibraryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000047 /* LibraryView.swift */; };
+		000000000000000000000048 /* MiniPlayerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000049 /* MiniPlayerView.swift */; };
+		00000000000000000000004A /* NowPlayingSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000004B /* NowPlayingSheet.swift */; };
+		00000000000000000000004C /* SettingsSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000004D /* SettingsSheet.swift */; };
+		00000000000000000000004E /* YouTubeLoginWebView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000004F /* YouTubeLoginWebView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
 		000000000000000000000006 /* SimpMusic.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; path = SimpMusic.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		000000000000000000000007 /* SimpMusicApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SimpMusicApp.swift; sourceTree = "<group>"; };
-		000000000000000000000009 /* ComposeApp.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = ComposeApp.framework; path = "../iosFramework/build/bin/$(KOTLIN_TARGET)/$(KOTLIN_FRAMEWORK_VARIANT)/ComposeApp.framework"; sourceTree = SOURCE_ROOT; };
+		000000000000000000000009 /* KanyonCore.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = KanyonCore.framework; path = "../iosFramework/build/bin/$(KOTLIN_TARGET)/$(KOTLIN_FRAMEWORK_VARIANT)/KanyonCore.framework"; sourceTree = SOURCE_ROOT; };
 		000000000000000000000016 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
-		000000000000000000000033 /* CastBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CastBridge.swift; sourceTree = "<group>"; };
 		000000000000000000000039 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
+		000000000000000000000041 /* KanyonModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KanyonModels.swift; sourceTree = "<group>"; };
+		000000000000000000000043 /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>"; };
+		000000000000000000000045 /* SearchView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchView.swift; sourceTree = "<group>"; };
+		000000000000000000000047 /* LibraryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryView.swift; sourceTree = "<group>"; };
+		000000000000000000000049 /* MiniPlayerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MiniPlayerView.swift; sourceTree = "<group>"; };
+		00000000000000000000004B /* NowPlayingSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NowPlayingSheet.swift; sourceTree = "<group>"; };
+		00000000000000000000004D /* SettingsSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsSheet.swift; sourceTree = "<group>"; };
+		00000000000000000000004F /* YouTubeLoginWebView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YouTubeLoginWebView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -29,8 +42,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				00000000000000000000000A /* ComposeApp.framework in Frameworks */,
-				000000000000000000000019 /* Sentry in Frameworks */,
+				00000000000000000000000A /* KanyonCore.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -41,7 +53,7 @@
 			isa = PBXGroup;
 			children = (
 				000000000000000000000003 /* SimpMusic */,
-				000000000000000000000009 /* ComposeApp.framework */,
+				000000000000000000000009 /* KanyonCore.framework */,
 				000000000000000000000004 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -51,7 +63,14 @@
 			children = (
 				000000000000000000000007 /* SimpMusicApp.swift */,
 				000000000000000000000039 /* ContentView.swift */,
-				000000000000000000000033 /* CastBridge.swift */,
+				000000000000000000000041 /* KanyonModels.swift */,
+				000000000000000000000043 /* HomeView.swift */,
+				000000000000000000000045 /* SearchView.swift */,
+				000000000000000000000047 /* LibraryView.swift */,
+				000000000000000000000049 /* MiniPlayerView.swift */,
+				00000000000000000000004B /* NowPlayingSheet.swift */,
+				00000000000000000000004D /* SettingsSheet.swift */,
+				00000000000000000000004F /* YouTubeLoginWebView.swift */,
 				000000000000000000000016 /* Assets.xcassets */,
 			);
 			path = SimpMusic;
@@ -76,7 +95,6 @@
 				00000000000000000000000B /* Sources */,
 				00000000000000000000000C /* Frameworks */,
 				00000000000000000000000D /* Resources */,
-				00000000000000000000000F /* Copy Compose resources */,
 				000000000000000000000037 /* Set version from catalog */,
 			);
 			buildRules = (
@@ -85,7 +103,6 @@
 			);
 			name = SimpMusic;
 			packageProductDependencies = (
-				000000000000000000000018 /* Sentry */,
 			);
 			productName = SimpMusic;
 			productReference = 000000000000000000000006 /* SimpMusic.app */;
@@ -109,7 +126,6 @@
 			);
 			mainGroup = 000000000000000000000002;
 			packageReferences = (
-				00000000000000000000001A /* XCRemoteSwiftPackageReference "sentry-cocoa" */,
 			);
 			productRefGroup = 000000000000000000000004 /* Products */;
 			projectDirPath = "";
@@ -147,21 +163,6 @@
 			shellPath = /bin/sh;
 			shellScript = "set -eu\nif [ \"${SKIP_KOTLIN_BUILD:-NO}\" = \"YES\" ]; then exit 0; fi\ncd \"$SRCROOT/..\"\nif [ \"$PLATFORM_NAME\" = \"iphonesimulator\" ]; then target=IosSimulatorArm64; else target=IosArm64; fi\npython3 scripts/build-ios-framework.py \":iosFramework:link${CONFIGURATION}Framework${target}\"\n";
 		};
-		00000000000000000000000F /* Copy Compose resources */ = {
-			isa = PBXShellScriptBuildPhase;
-			alwaysOutOfDate = 1;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			inputPaths = (
-			);
-			name = "Copy Compose resources";
-			outputPaths = (
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-			shellPath = /bin/sh;
-			shellScript = "set -eu\nsource=\"$SRCROOT/../composeApp/build/generated/compose/resourceGenerator/preparedResources/commonMain/composeResources\"\ntarget=\"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/compose-resources/composeResources/simpmusic.composeapp.generated.resources\"\nmkdir -p \"$target\"\ncp -R \"$source\"/. \"$target\"/\n";
-		};
 		000000000000000000000037 /* Set version from catalog */ = {
 			isa = PBXShellScriptBuildPhase;
 			alwaysOutOfDate = 1;
@@ -187,7 +188,14 @@
 			files = (
 				000000000000000000000008 /* SimpMusicApp.swift in Sources */,
 				000000000000000000000038 /* ContentView.swift in Sources */,
-				000000000000000000000032 /* CastBridge.swift in Sources */,
+				000000000000000000000040 /* KanyonModels.swift in Sources */,
+				000000000000000000000042 /* HomeView.swift in Sources */,
+				000000000000000000000044 /* SearchView.swift in Sources */,
+				000000000000000000000046 /* LibraryView.swift in Sources */,
+				000000000000000000000048 /* MiniPlayerView.swift in Sources */,
+				00000000000000000000004A /* NowPlayingSheet.swift in Sources */,
+				00000000000000000000004C /* SettingsSheet.swift in Sources */,
+				00000000000000000000004E /* YouTubeLoginWebView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -334,25 +342,6 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
-
-/* Begin XCRemoteSwiftPackageReference section */
-		00000000000000000000001A /* XCRemoteSwiftPackageReference "sentry-cocoa" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/getsentry/sentry-cocoa";
-			requirement = {
-				kind = exactVersion;
-				version = 9.35.0;
-			};
-		};
-/* End XCRemoteSwiftPackageReference section */
-
-/* Begin XCSwiftPackageProductDependency section */
-		000000000000000000000018 /* Sentry */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = 00000000000000000000001A /* XCRemoteSwiftPackageReference "sentry-cocoa" */;
-			productName = Sentry;
-		};
-/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = 000000000000000000000001 /* Project object */;
 }

@@ -2,14 +2,12 @@ plugins {
     alias(libs.plugins.kotlin.multiplatform)
 }
 
-// The framework the Xcode app links. It holds only what Swift calls (src/iosMain), with composeApp linked
-// in but not exported. Built from composeApp itself, the framework exported every public declaration of the
-// app to Objective-C (1,024 classes, 229 protocols, 6,822 methods, for 9 functions and 3 types Swift uses):
-// each one needs a bridge, and each one keeps its code alive through the Release link's whole-program pass.
+// Lightweight Kotlin/Native static framework exposing Kanyon Play's shared `core/` pipelines
+// directly to the native SwiftUI iOS app (zero Compose Multiplatform, Skia, or Metal UI overhead).
 kotlin {
     listOf(iosArm64(), iosSimulatorArm64()).forEach { iosTarget ->
         iosTarget.binaries.framework {
-            baseName = "ComposeApp"
+            baseName = "KanyonCore"
             isStatic = true
             freeCompilerArgs += listOf(
                 "-Xbinary=bundleId=com.kanyonsix.play",
@@ -25,7 +23,10 @@ kotlin {
 
     sourceSets {
         iosMain.dependencies {
-            implementation(projects.composeApp)
+            implementation(projects.common)
+            implementation(projects.domain)
+            implementation(projects.data)
+            implementation(libs.koin.core)
         }
     }
 }

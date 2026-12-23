@@ -44,8 +44,8 @@ object Logger {
         runCatching { SystemFileSystem.createDirectories(path) }
         logDirectory = directory
         logger.addLogWriter(
-            LevelFileWriter(path, APP_LOG, rollOnSize = 1_000_000, maxLogFiles = APP_LOG_FILES, minSeverity = Severity.Info),
-            LevelFileWriter(path, ERROR_LOG, rollOnSize = 512_000, maxLogFiles = ERROR_LOG_FILES, minSeverity = Severity.Error),
+            LevelFileWriter(path, APP_LOG, rollOnSize = 256_000, maxLogFiles = 2, minSeverity = Severity.Error),
+            LevelFileWriter(path, ERROR_LOG, rollOnSize = 256_000, maxLogFiles = ERROR_LOG_FILES, minSeverity = Severity.Error),
         )
     }
 

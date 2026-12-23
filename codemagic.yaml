@@ -26,7 +26,7 @@ workflows:
           } > ./local.properties
           xcodebuild -version
 
-      - name: Build Kotlin framework (Release)
+      - name: Build KanyonCore framework (Release)
         script: |
           set -euo pipefail
           python3 scripts/build-ios-framework.py :iosFramework:linkReleaseFrameworkIosArm64 \

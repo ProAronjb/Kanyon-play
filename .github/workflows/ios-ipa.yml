@@ -89,7 +89,7 @@ jobs:
 
       # Built here rather than by Xcode's build phase (SKIP_KOTLIN_BUILD below), so the heap and
       # release binary cache can be set for this runner.
-      - name: Build Kotlin framework (Release)
+      - name: Build KanyonCore framework (Release)
         run: >-
           python3 scripts/build-ios-framework.py :iosFramework:linkReleaseFrameworkIosArm64
           -Pkotlin.native.binary.enableReleaseBinaryCache=true
