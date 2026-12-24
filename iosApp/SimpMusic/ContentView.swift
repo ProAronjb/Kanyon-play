@@ -109,8 +109,25 @@ struct ContentView: View {
                 .preferredColorScheme(state.themeMode.colorScheme)
         }
         .sheet(isPresented: $state.showAccountPicker) {
-            BrandAccountPickerSheet(accounts: state.brandAccounts) { selected in
-                state.switchAccount(to: selected)
+            BrandAccountPickerSheet(
+                accounts: state.brandAccounts,
+                isLoading: state.isLoadingAccounts,
+                errorMessage: state.accountsError,
+                onSelect: { selected in
+                    state.switchAccount(to: selected)
+                },
+                onRetry: {
+                    state.openAccountPicker()
+                },
+                onSwitchInWeb: {
+                    state.showAccountPicker = false
+                    state.showWebAccountSwitch = true
+                }
+            )
+        }
+        .sheet(isPresented: $state.showWebAccountSwitch) {
+            YouTubeLoginSheet { cookie in
+                state.handleWebAccountSwitch(cookie: cookie, pageId: YouTubeMusicAPI.shared.selectedPageId)
             }
         }
         .sheet(isPresented: $state.showCreatePlaylistDialog) {

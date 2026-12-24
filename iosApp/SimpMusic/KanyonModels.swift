@@ -301,7 +301,10 @@ final class AppState: ObservableObject {
     @Published var isYouTubeLoggedIn = false
     @Published var account: KanyonAccountInfo?
     @Published var brandAccounts: [KanyonAccountItem] = []
+    @Published var isLoadingAccounts = false
+    @Published var accountsError: String?
     @Published var showAccountPicker = false
+    @Published var showWebAccountSwitch = false
     @Published var isSyncingLibrary = false
 
     @Published var homeSections: [KanyonHomeSection] = []
@@ -344,6 +347,7 @@ final class AppState: ObservableObject {
     @Published var currentArtistBrief: KanyonArtistPageData?
 
     private var player: AVPlayer?
+    private var activeResourceLoader: KanyonStreamResourceLoader?
     private var timeObserverToken: Any?
     private var endObserver: NSObjectProtocol?
     private var failedObserver: NSObjectProtocol?
@@ -466,12 +470,36 @@ final class AppState: ObservableObject {
     func openAccountPicker() {
         showProfileDrawer = false
         showSettings = false
+        isLoadingAccounts = true
+        accountsError = nil
+        showAccountPicker = true
         Task { [weak self] in
             let accounts = await YouTubeMusicAPI.shared.fetchBrandAccounts()
             guard let self else { return }
+            self.isLoadingAccounts = false
             self.brandAccounts = accounts
-            self.showAccountPicker = true
+            if accounts.isEmpty {
+                self.accountsError = "No Brand Accounts were returned. You can retry or switch inside YouTube Music Web."
+            }
         }
+    }
+
+    func handleWebAccountSwitch(cookie: String, pageId: String) {
+        showWebAccountSwitch = false
+        showAccountPicker = false
+        if !cookie.isEmpty {
+            YouTubeMusicAPI.shared.saveCookie(cookie)
+        }
+        YouTubeMusicAPI.shared.saveSelectedPageId(pageId)
+        homeSections = []
+        homeContinuation = nil
+        moodChips = []
+        likedSongs = []
+        userPlaylists = []
+        followedArtists = []
+        activeArtistId = nil
+        activePlaylist = nil
+        syncAllFromYouTubeMusic()
     }
 
     func switchAccount(to selected: KanyonAccountItem) {
@@ -515,6 +543,8 @@ final class AppState: ObservableObject {
     }
 
     func logout() {
+        activeResourceLoader?.cancelAll()
+        activeResourceLoader = nil
         streamTask?.cancel()
         player?.pause()
         isPlaying = false
@@ -704,6 +734,8 @@ final class AppState: ObservableObject {
         artworkTask?.cancel()
         statusObservation?.invalidate()
         statusObservation = nil
+        activeResourceLoader?.cancelAll()
+        activeResourceLoader = nil
         detachTimeObserver()
 
         // Instant UI feedback before network returns.
@@ -771,7 +803,23 @@ final class AppState: ObservableObject {
         try? session.setCategory(.playback, mode: .default)
         try? session.setActive(true)
 
-        let asset = AVURLAsset(url: stream.url, options: ["AVURLAssetHTTPHeaderFieldsKey": stream.headers])
+        activeResourceLoader?.cancelAll()
+        activeResourceLoader = nil
+
+        let isHLS = stream.clientUsed.contains("HLS") || stream.url.absoluteString.contains(".m3u8")
+        let asset: AVURLAsset
+        if isHLS {
+            asset = AVURLAsset(url: stream.url)
+        } else if let customURL = KanyonStreamResourceLoader.customURL(from: stream.url) {
+            let isAudioOnly = !stream.clientUsed.contains("ITAG18")
+            let loader = KanyonStreamResourceLoader(originalURL: stream.url, headers: stream.headers, isAudioOnly: isAudioOnly)
+            let customAsset = AVURLAsset(url: customURL)
+            customAsset.resourceLoader.setDelegate(loader, queue: loader.queue)
+            self.activeResourceLoader = loader
+            asset = customAsset
+        } else {
+            asset = AVURLAsset(url: stream.url)
+        }
         let item = AVPlayerItem(asset: asset)
         // Tuned for 1-2 Mbps mobile data with brief drops: buffer smoothly without failing.
         item.preferredForwardBufferDuration = 5.0

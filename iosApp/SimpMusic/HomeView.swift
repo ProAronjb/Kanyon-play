@@ -67,6 +67,12 @@ struct HomeView: View {
                 }
             }
         }
+        .onAppear {
+            // Only fetch on first load when empty; keep shelves stable across tab switches.
+            if state.homeSections.isEmpty && !state.isLoadingHome {
+                state.loadHome()
+            }
+        }
     }
 
     private var topFilterBar: some View {

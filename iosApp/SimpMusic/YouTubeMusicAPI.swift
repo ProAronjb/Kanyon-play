@@ -222,6 +222,7 @@ nonisolated final class YouTubeMusicAPI: @unchecked Sendable {
         body: [String: Any],
         queryItems: [URLQueryItem] = [],
         signedIn: Bool = true,
+        attachPageId: Bool = true,
         userAgent: String = safariUserAgent,
         baseURL: String = "https://music.youtube.com/youtubei/v1",
         extraHeaders: [String: String] = [:]
@@ -245,9 +246,11 @@ nonisolated final class YouTubeMusicAPI: @unchecked Sendable {
 
         if signedIn {
             req.setValue("0", forHTTPHeaderField: "X-Goog-AuthUser")
-            let pageId = selectedPageId
-            if !pageId.isEmpty {
-                req.setValue(pageId, forHTTPHeaderField: "X-Goog-PageId")
+            if attachPageId {
+                let pageId = selectedPageId
+                if !pageId.isEmpty {
+                    req.setValue(pageId, forHTTPHeaderField: "X-Goog-PageId")
+                }
             }
             let c = cookie
             if !c.isEmpty {
@@ -633,7 +636,12 @@ nonisolated final class YouTubeMusicAPI: @unchecked Sendable {
     // MARK: - Playlist / Album Detail
 
     nonisolated func fetchPlaylistOrAlbum(id: String) async -> YTPlaylistDetail {
-        let browseId = (id.hasPrefix("VL") || id.hasPrefix("MPRE") || id.hasPrefix("FE") || id.hasPrefix("OLAK")) ? id : "VL\(id)"
+        let browseId: String
+        if id.hasPrefix("VL") || id.hasPrefix("MPRE") || id.hasPrefix("FE") || id.hasPrefix("OLAK") {
+            browseId = id
+        } else {
+            browseId = "VL\(id)"
+        }
         do {
             let json = try await postJSON(endpoint: "browse", body: [
                 "context": webRemixContext(),
@@ -652,7 +660,16 @@ nonisolated final class YouTubeMusicAPI: @unchecked Sendable {
                 size: 544
             )
 
-            let rows = Self.extractShelfItems(from: json)
+            // Look inside twoColumnBrowseResultsRenderer.secondaryContents first, then singleColumn / continuation.
+            let container: [String: Any]
+            if let twoCol = (json["contents"] as? [String: Any])?["twoColumnBrowseResultsRenderer"] as? [String: Any],
+               let secondary = twoCol["secondaryContents"] as? [String: Any] {
+                container = secondary
+            } else {
+                container = json
+            }
+
+            let rows = Self.extractShelfItems(from: container)
             let tracks = rows.compactMap { row -> KanyonTrackItem? in
                 guard let t = Self.parseListRowTrack(row, forceVideo: false) else { return nil }
                 if t.thumbnailUrl.isEmpty && !thumb.isEmpty {
@@ -667,9 +684,10 @@ nonisolated final class YouTubeMusicAPI: @unchecked Sendable {
                 return t
             }
 
+            AppDiagnosticsLog.shared.log("Playlist", "browseId=\(browseId) tracks=\(tracks.count)")
             return YTPlaylistDetail(title: title, subtitle: subtitle, thumbnailUrl: thumb, tracks: tracks)
         } catch {
-            AppDiagnosticsLog.shared.log("Playlist", "fetchPlaylistOrAlbum(\(id)) failed: \(error.localizedDescription)")
+            AppDiagnosticsLog.shared.log("Playlist", "fetchPlaylistOrAlbum(\(browseId)) failed: \(error.localizedDescription)")
             return YTPlaylistDetail(title: "", subtitle: "", thumbnailUrl: "", tracks: [])
         }
     }
@@ -678,67 +696,104 @@ nonisolated final class YouTubeMusicAPI: @unchecked Sendable {
 
     nonisolated func fetchBrandAccounts() async -> [KanyonAccountItem] {
         guard isLoggedIn else { return [] }
-        do {
-            let json = try await postJSON(endpoint: "account/accounts_list", body: ["context": webRemixContext()])
-            var accounts: [KanyonAccountItem] = []
+        let body: [String: Any] = [
+            "context": [
+                "client": [
+                    "clientName": "WEB_REMIX",
+                    "clientVersion": Self.webRemixVersion,
+                    "hl": "en",
+                    "gl": "IN",
+                ]
+            ],
+            "accountReadMask": [
+                "returnOwner": true,
+                "returnBrandAccounts": true,
+            ],
+        ]
+        let qItems = [URLQueryItem(name: "prettyPrint", value: "false")]
 
-            func walk(_ node: Any) {
-                if let dict = node as? [String: Any] {
-                    if let r = dict["accountItemRenderer"] as? [String: Any] {
-                        let name = Self.extractText(r["accountName"])
-                        let handle = Self.extractText(r["channelHandle"])
-                        let subs = Self.extractText(r["accountByline"])
-                        let avatar = Self.bestThumb(from: r["accountPhoto"] as? [String: Any], size: 544)
-                        let isSelected = r["isSelected"] as? Bool ?? false
+        let bases = [
+            "https://music.youtube.com/youtubei/v1",
+            "https://www.youtube.com/youtubei/v1",
+        ]
 
-                        var pageId = ""
-                        var authUser = 0
-                        if let tokens = r["serviceEndpoint"] as? [String: Any],
-                           let selectAction = tokens["selectActiveIdentityEndpoint"] as? [String: Any],
-                           let supported = selectAction["supportedTokens"] as? [[String: Any]] {
-                            for tok in supported {
-                                if let pTok = tok["pageIdToken"] as? [String: Any],
-                                   let pid = pTok["pageId"] as? String {
-                                    pageId = pid
-                                } else if let dTok = tok["datasyncIdToken"] as? [String: Any],
-                                          let dId = dTok["datasyncIdToken"] as? String,
-                                          pageId.isEmpty {
-                                    let parts = dId.split(separator: "|")
-                                    if parts.count >= 2 && parts[0].hasPrefix("1") {
-                                        pageId = String(parts[0])
-                                    }
-                                } else if let aTok = tok["offlineCacheKeyToken"] as? [String: Any],
-                                          let idx = aTok["clientCacheKey"] as? Int {
-                                    authUser = idx
+        for base in bases {
+            do {
+                let json = try await postJSON(
+                    endpoint: "account/accounts_list",
+                    body: body,
+                    queryItems: qItems,
+                    signedIn: true,
+                    attachPageId: false,
+                    baseURL: base
+                )
+                let parsed = Self.parseAccountsList(from: json, selectedPageId: selectedPageId)
+                AppDiagnosticsLog.shared.log("Accounts", "base=\(base.contains("music.") ? "music" : "www") parsed=\(parsed.count)")
+                if !parsed.isEmpty {
+                    return parsed
+                }
+            } catch {
+                AppDiagnosticsLog.shared.log("Accounts", "fetchBrandAccounts(\(base)) failed: \(error.localizedDescription)")
+            }
+        }
+        return []
+    }
+
+    nonisolated private static func parseAccountsList(from json: [String: Any], selectedPageId: String) -> [KanyonAccountItem] {
+        var accounts: [KanyonAccountItem] = []
+
+        func walk(_ node: Any) {
+            if let dict = node as? [String: Any] {
+                if let r = dict["accountItemRenderer"] as? [String: Any] {
+                    let name = extractText(r["accountName"])
+                    let handle = extractText(r["channelHandle"])
+                    let subs = extractText(r["accountByline"])
+                    let avatar = bestThumb(from: r["accountPhoto"] as? [String: Any], size: 544)
+                    let isSelected = r["isSelected"] as? Bool ?? false
+
+                    var pageId = ""
+                    var authUser = 0
+                    if let tokens = r["serviceEndpoint"] as? [String: Any],
+                       let selectAction = tokens["selectActiveIdentityEndpoint"] as? [String: Any],
+                       let supported = selectAction["supportedTokens"] as? [[String: Any]] {
+                        for tok in supported {
+                            if let pTok = tok["pageIdToken"] as? [String: Any],
+                               let pid = pTok["pageId"] as? String {
+                                pageId = pid
+                            } else if let dTok = tok["datasyncIdToken"] as? [String: Any],
+                                      let dId = dTok["datasyncIdToken"] as? String,
+                                      pageId.isEmpty {
+                                let parts = dId.components(separatedBy: "||")
+                                if let first = parts.first, !first.isEmpty {
+                                    pageId = first
                                 }
+                            } else if let aTok = tok["offlineCacheKeyToken"] as? [String: Any],
+                                      let idx = aTok["clientCacheKey"] as? Int {
+                                authUser = idx
                             }
                         }
-
-                        if !name.isEmpty {
-                            accounts.append(KanyonAccountItem(
-                                id: pageId,
-                                name: name,
-                                handle: handle,
-                                subscriberText: subs,
-                                avatarUrl: avatar,
-                                isSelected: isSelected || (!pageId.isEmpty && pageId == selectedPageId),
-                                authUserIndex: authUser
-                            ))
-                        }
-                        return
                     }
-                    for v in dict.values { walk(v) }
-                } else if let arr = node as? [Any] {
-                    for v in arr { walk(v) }
+
+                    if !name.isEmpty {
+                        accounts.append(KanyonAccountItem(
+                            id: pageId,
+                            name: name,
+                            handle: handle,
+                            subscriberText: subs,
+                            avatarUrl: avatar,
+                            isSelected: isSelected || (!pageId.isEmpty && pageId == selectedPageId),
+                            authUserIndex: authUser
+                        ))
+                    }
+                    return
                 }
+                for v in dict.values { walk(v) }
+            } else if let arr = node as? [Any] {
+                for v in arr { walk(v) }
             }
-            walk(json)
-            AppDiagnosticsLog.shared.log("Accounts", "Found \(accounts.count) brand/channel accounts")
-            return accounts
-        } catch {
-            AppDiagnosticsLog.shared.log("Accounts", "fetchBrandAccounts failed: \(error.localizedDescription)")
-            return []
         }
+        walk(json)
+        return accounts
     }
 
     // MARK: - User Library (Live Source of Truth)
@@ -878,14 +933,75 @@ nonisolated final class YouTubeMusicAPI: @unchecked Sendable {
         }
     }
 
-    // MARK: - Verified Native Stream Resolution (youtubei.googleapis.com/player + live probe)
+    // MARK: - Verified Native Stream Resolution (ANDROID_VR FIRST + instant return on 206)
 
     nonisolated func resolveStreamCandidates(videoId: String) async -> [YTStreamResult] {
         let visitor = await getVisitorData()
-        var rawCandidates: [YTStreamResult] = []
+        var verified: [YTStreamResult] = []
+        var rawFallback: [YTStreamResult] = []
         var historyUrl: URL?
 
-        // 1. IOS client (X-YouTube-Client-Name: 5) — native Apple HLS (.m3u8) first, direct mp4 backup
+        // 1. ANDROID_VR FIRST (X-YouTube-Client-Name: 28, no Cookie) — direct audio/mp4 (itag 141/140)
+        let vrContext: [String: Any] = [
+            "client": [
+                "clientName": "ANDROID_VR",
+                "clientVersion": Self.androidVrVersion,
+                "deviceMake": "Oculus",
+                "deviceModel": "Quest 3",
+                "osName": "Android",
+                "osVersion": "12L",
+                "androidSdkVersion": 32,
+                "hl": "en",
+                "gl": "IN",
+                "visitorData": visitor,
+            ]
+        ]
+        if let vrJson = await fetchPlayerJSON(
+            videoId: videoId,
+            clientName: "ANDROID_VR",
+            xClientName: "28",
+            xClientVersion: Self.androidVrVersion,
+            context: vrContext,
+            ua: Self.androidVrUserAgent,
+            visitorData: visitor,
+            apiKey: nil
+        ) {
+            let status = ((vrJson["playabilityStatus"] as? [String: Any])?["status"] as? String) ?? "UNKNOWN"
+            let lenSec = Int(((vrJson["videoDetails"] as? [String: Any])?["lengthSeconds"] as? String) ?? "") ?? 0
+            AppDiagnosticsLog.shared.log("Stream", "ANDROID_VR playability=\(status) len=\(lenSec)s")
+
+            if status == "OK", let streaming = vrJson["streamingData"] as? [String: Any] {
+                if let best = pickBestAudioFormat(from: streaming, lengthSeconds: lenSec, userAgent: Self.androidVrUserAgent, clientName: "ANDROID_VR") {
+                    rawFallback.append(best)
+                    if await probeCandidate(best) {
+                        verified.append(best)
+                    }
+                }
+                if let prog = pickProgressiveItag18(from: streaming, lengthSeconds: lenSec, userAgent: Self.androidVrUserAgent, clientName: "ANDROID_VR_ITAG18") {
+                    rawFallback.append(prog)
+                    if verified.isEmpty, await probeCandidate(prog) {
+                        verified.append(prog)
+                    }
+                }
+            }
+            if historyUrl == nil,
+               let pbStr = (((vrJson["playbackTracking"] as? [String: Any])?["videostatsPlaybackUrl"] as? [String: Any])?["baseUrl"] as? String) {
+                historyUrl = URL(string: pbStr)
+            }
+        }
+
+        // Fast path: return immediately once ANDROID_VR passes probe (saves 2+ seconds per track!).
+        if !verified.isEmpty {
+            if let pbUrl = historyUrl {
+                Task.detached { [weak self] in
+                    await self?.pingHistory(url: pbUrl)
+                }
+            }
+            AppDiagnosticsLog.shared.log("Stream", "Fast-path OK for \(videoId): \(verified.map(\.clientUsed).joined(separator: ", "))")
+            return verified
+        }
+
+        // 2. Fallback: IOS client (HLS + direct mp4 + progressive itag 18)
         let iosContext: [String: Any] = [
             "client": [
                 "clientName": "IOS",
@@ -899,8 +1015,6 @@ nonisolated final class YouTubeMusicAPI: @unchecked Sendable {
                 "visitorData": visitor,
             ]
         ]
-        var iosDirectBackup: YTStreamResult?
-        var iosProgressiveBackup: YTStreamResult?
         if let iosJson = await fetchPlayerJSON(
             videoId: videoId,
             clientName: "IOS",
@@ -917,111 +1031,60 @@ nonisolated final class YouTubeMusicAPI: @unchecked Sendable {
 
             if let streaming = iosJson["streamingData"] as? [String: Any] {
                 if let hlsStr = streaming["hlsManifestUrl"] as? String, let hlsUrl = URL(string: hlsStr) {
-                    rawCandidates.append(YTStreamResult(
-                        url: hlsUrl,
-                        headers: ["User-Agent": Self.iosUserAgent],
-                        durationSeconds: lenSec,
-                        clientUsed: "IOS_HLS"
-                    ))
+                    let hls = YTStreamResult(url: hlsUrl, headers: ["User-Agent": Self.iosUserAgent], durationSeconds: lenSec, clientUsed: "IOS_HLS")
+                    rawFallback.append(hls)
+                    if await probeCandidate(hls) {
+                        verified.append(hls)
+                    }
                 }
-                iosDirectBackup = pickBestAudioFormat(from: streaming, lengthSeconds: lenSec, userAgent: Self.iosUserAgent, clientName: "IOS_DIRECT")
-                iosProgressiveBackup = pickProgressiveItag18(from: streaming, lengthSeconds: lenSec, userAgent: Self.iosUserAgent, clientName: "IOS_ITAG18")
-            }
-            if historyUrl == nil,
-               let pbStr = (((iosJson["playbackTracking"] as? [String: Any])?["videostatsPlaybackUrl"] as? [String: Any])?["baseUrl"] as? String) {
-                historyUrl = URL(string: pbStr)
-            }
-        }
-
-        // 2. ANDROID_VR (X-YouTube-Client-Name: 28, no Cookie) — direct audio/mp4 (itag 141/140)
-        let vrContext: [String: Any] = [
-            "client": [
-                "clientName": "ANDROID_VR",
-                "clientVersion": Self.androidVrVersion,
-                "deviceMake": "Oculus",
-                "deviceModel": "Quest 3",
-                "osName": "Android",
-                "osVersion": "12L",
-                "androidSdkVersion": 32,
-                "hl": "en",
-                "gl": "IN",
-                "visitorData": visitor,
-            ]
-        ]
-        var vrProgressiveBackup: YTStreamResult?
-        if let vrJson = await fetchPlayerJSON(
-            videoId: videoId,
-            clientName: "ANDROID_VR",
-            xClientName: "28",
-            xClientVersion: Self.androidVrVersion,
-            context: vrContext,
-            ua: Self.androidVrUserAgent,
-            visitorData: visitor,
-            apiKey: nil
-        ) {
-            let status = ((vrJson["playabilityStatus"] as? [String: Any])?["status"] as? String) ?? "UNKNOWN"
-            let lenSec = Int(((vrJson["videoDetails"] as? [String: Any])?["lengthSeconds"] as? String) ?? "") ?? 0
-            AppDiagnosticsLog.shared.log("Stream", "ANDROID_VR playability=\(status) len=\(lenSec)s")
-
-            if let streaming = vrJson["streamingData"] as? [String: Any] {
-                if let best = pickBestAudioFormat(from: streaming, lengthSeconds: lenSec, userAgent: Self.androidVrUserAgent, clientName: "ANDROID_VR") {
-                    rawCandidates.append(best)
+                if verified.isEmpty, let direct = pickBestAudioFormat(from: streaming, lengthSeconds: lenSec, userAgent: Self.iosUserAgent, clientName: "IOS_DIRECT") {
+                    rawFallback.append(direct)
+                    if await probeCandidate(direct) {
+                        verified.append(direct)
+                    }
                 }
-                vrProgressiveBackup = pickProgressiveItag18(from: streaming, lengthSeconds: lenSec, userAgent: Self.androidVrUserAgent, clientName: "ANDROID_VR_ITAG18")
-            }
-            if historyUrl == nil,
-               let pbStr = (((vrJson["playbackTracking"] as? [String: Any])?["videostatsPlaybackUrl"] as? [String: Any])?["baseUrl"] as? String) {
-                historyUrl = URL(string: pbStr)
+                if verified.isEmpty, let prog = pickProgressiveItag18(from: streaming, lengthSeconds: lenSec, userAgent: Self.iosUserAgent, clientName: "IOS_ITAG18") {
+                    rawFallback.append(prog)
+                    if await probeCandidate(prog) {
+                        verified.append(prog)
+                    }
+                }
             }
         }
 
-        // 3. Direct IOS mp4 & progressive itag 18 fallbacks
-        if let iosDirectBackup { rawCandidates.append(iosDirectBackup) }
-        if let vrProgressiveBackup { rawCandidates.append(vrProgressiveBackup) }
-        if let iosProgressiveBackup { rawCandidates.append(iosProgressiveBackup) }
-
-        // 4. MWEB HLS fallback (X-YouTube-Client-Name: 2)
-        let mwebContext: [String: Any] = [
-            "client": [
-                "clientName": "MWEB",
-                "clientVersion": Self.mwebClientVersion,
-                "hl": "en",
-                "gl": "IN",
-                "visitorData": visitor,
+        // 3. Fallback: MWEB HLS
+        if verified.isEmpty {
+            let mwebContext: [String: Any] = [
+                "client": [
+                    "clientName": "MWEB",
+                    "clientVersion": Self.mwebClientVersion,
+                    "hl": "en",
+                    "gl": "IN",
+                    "visitorData": visitor,
+                ]
             ]
-        ]
-        if let mwebJson = await fetchPlayerJSON(
-            videoId: videoId,
-            clientName: "MWEB",
-            xClientName: "2",
-            xClientVersion: Self.mwebClientVersion,
-            context: mwebContext,
-            ua: Self.mwebUserAgent,
-            visitorData: visitor,
-            apiKey: nil
-        ) {
-            let status = ((mwebJson["playabilityStatus"] as? [String: Any])?["status"] as? String) ?? "UNKNOWN"
-            let lenSec = Int(((mwebJson["videoDetails"] as? [String: Any])?["lengthSeconds"] as? String) ?? "") ?? 0
-            AppDiagnosticsLog.shared.log("Stream", "MWEB playability=\(status) len=\(lenSec)s")
-            if let streaming = mwebJson["streamingData"] as? [String: Any],
-               let hlsStr = streaming["hlsManifestUrl"] as? String,
-               let hlsUrl = URL(string: hlsStr) {
-                rawCandidates.append(YTStreamResult(
-                    url: hlsUrl,
-                    headers: ["User-Agent": Self.mwebUserAgent],
-                    durationSeconds: lenSec,
-                    clientUsed: "MWEB_HLS"
-                ))
-            }
-        }
-
-        // Live 3-second probe before returning so dead/403 URLs are skipped cleanly.
-        var verified: [YTStreamResult] = []
-        for candidate in rawCandidates {
-            if await probeCandidate(candidate) {
-                verified.append(candidate)
-                // Keep first verified HLS/mp4 plus up to 1 fallback to keep startup fast.
-                if verified.count >= 2 { break }
+            if let mwebJson = await fetchPlayerJSON(
+                videoId: videoId,
+                clientName: "MWEB",
+                xClientName: "2",
+                xClientVersion: Self.mwebClientVersion,
+                context: mwebContext,
+                ua: Self.mwebUserAgent,
+                visitorData: visitor,
+                apiKey: nil
+            ) {
+                let status = ((mwebJson["playabilityStatus"] as? [String: Any])?["status"] as? String) ?? "UNKNOWN"
+                let lenSec = Int(((mwebJson["videoDetails"] as? [String: Any])?["lengthSeconds"] as? String) ?? "") ?? 0
+                AppDiagnosticsLog.shared.log("Stream", "MWEB playability=\(status) len=\(lenSec)s")
+                if let streaming = mwebJson["streamingData"] as? [String: Any],
+                   let hlsStr = streaming["hlsManifestUrl"] as? String,
+                   let hlsUrl = URL(string: hlsStr) {
+                    let hls = YTStreamResult(url: hlsUrl, headers: ["User-Agent": Self.mwebUserAgent], durationSeconds: lenSec, clientUsed: "MWEB_HLS")
+                    rawFallback.append(hls)
+                    if await probeCandidate(hls) {
+                        verified.append(hls)
+                    }
+                }
             }
         }
 
@@ -1031,8 +1094,8 @@ nonisolated final class YouTubeMusicAPI: @unchecked Sendable {
             }
         }
 
-        AppDiagnosticsLog.shared.log("Stream", "Verified candidates for \(videoId): \(verified.map(\.clientUsed).joined(separator: ", ")) (raw=\(rawCandidates.count))")
-        return verified.isEmpty ? rawCandidates : verified
+        AppDiagnosticsLog.shared.log("Stream", "Verified candidates for \(videoId): \(verified.map(\.clientUsed).joined(separator: ", ")) (raw=\(rawFallback.count))")
+        return verified.isEmpty ? rawFallback : verified
     }
 
     nonisolated private func fetchPlayerJSON(
@@ -1291,6 +1354,16 @@ nonisolated final class YouTubeMusicAPI: @unchecked Sendable {
         var collected: [[String: Any]] = []
         func walk(_ node: Any) {
             if let dict = node as? [String: Any] {
+                if let shelf = dict["musicPlaylistShelfRenderer"] as? [String: Any],
+                   let contents = shelf["contents"] as? [[String: Any]] {
+                    collected.append(contentsOf: contents)
+                    return
+                }
+                if let shelf = dict["musicPlaylistShelfContinuation"] as? [String: Any],
+                   let contents = shelf["contents"] as? [[String: Any]] {
+                    collected.append(contentsOf: contents)
+                    return
+                }
                 if let shelf = dict["musicShelfRenderer"] as? [String: Any],
                    let contents = shelf["contents"] as? [[String: Any]] {
                     collected.append(contentsOf: contents)
@@ -1299,6 +1372,14 @@ nonisolated final class YouTubeMusicAPI: @unchecked Sendable {
                 if let grid = dict["gridRenderer"] as? [String: Any],
                    let items = grid["items"] as? [[String: Any]] {
                     collected.append(contentsOf: items)
+                    return
+                }
+                if let row = dict["musicResponsiveListItemRenderer"] as? [String: Any] {
+                    collected.append(["musicResponsiveListItemRenderer": row])
+                    return
+                }
+                if let twoRow = dict["musicTwoRowItemRenderer"] as? [String: Any] {
+                    collected.append(["musicTwoRowItemRenderer": twoRow])
                     return
                 }
                 for v in dict.values { walk(v) }

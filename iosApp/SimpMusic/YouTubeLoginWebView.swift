@@ -194,8 +194,15 @@ private struct YouTubeWebViewRepresentable: UIViewRepresentable {
                 let hasAuth = names.contains("SAPISID") || names.contains("__Secure-3PAPISID") || names.contains("SID")
                 guard hasAuth else { return }
                 let header = ytCookies.map { "\($0.name)=\($0.value)" }.joined(separator: "; ")
+                let js = "window.ytcfg && window.ytcfg.get ? JSON.stringify({ pageId: window.ytcfg.get('DELEGATED_SESSION_ID') || '', authUser: String(window.ytcfg.get('SESSION_INDEX') || '0') }) : '{}'"
                 Task { @MainActor [weak self] in
                     guard let self, !self.captured else { return }
+                    if let result = try? await webView.evaluateJavaScript(js) as? String,
+                       let data = result.data(using: .utf8),
+                       let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                       let pageId = obj["pageId"] as? String, !pageId.isEmpty {
+                        YouTubeMusicAPI.shared.saveSelectedPageId(pageId)
+                    }
                     self.captured = true
                     self.onCookieCaptured(header)
                 }
@@ -206,7 +213,11 @@ private struct YouTubeWebViewRepresentable: UIViewRepresentable {
 
 struct BrandAccountPickerSheet: View {
     let accounts: [KanyonAccountItem]
+    let isLoading: Bool
+    let errorMessage: String?
     let onSelect: (KanyonAccountItem) -> Void
+    let onRetry: () -> Void
+    let onSwitchInWeb: () -> Void
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -214,12 +225,43 @@ struct BrandAccountPickerSheet: View {
             ZStack {
                 Color(red: 0x12 / 255.0, green: 0x12 / 255.0, blue: 0x12 / 255.0).ignoresSafeArea()
 
-                if accounts.isEmpty {
+                if isLoading {
                     VStack(spacing: 12) {
                         ProgressView().tint(Color(red: 0x1E / 255.0, green: 0xD7 / 255.0, blue: 0x60 / 255.0))
                         Text("Loading accounts...")
                             .font(.subheadline)
                             .foregroundColor(Color(white: 0.7))
+                    }
+                } else if accounts.isEmpty {
+                    VStack(spacing: 16) {
+                        Image(systemName: "person.2.slash")
+                            .font(.largeTitle)
+                            .foregroundColor(Color(white: 0.6))
+                        Text(errorMessage ?? "Could not load Brand Accounts.")
+                            .font(.subheadline)
+                            .foregroundColor(Color(white: 0.78))
+                            .multilineTextAlignment(.center)
+                            .padding(.horizontal, 28)
+
+                        Button(action: onRetry) {
+                            Text("Retry")
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundColor(.black)
+                                .frame(width: 220)
+                                .padding(.vertical, 11)
+                                .background(Color(red: 0x1E / 255.0, green: 0xD7 / 255.0, blue: 0x60 / 255.0))
+                                .cornerRadius(24)
+                        }
+
+                        Button(action: onSwitchInWeb) {
+                            Text("Switch via YouTube Music Web")
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundColor(.white)
+                                .frame(width: 240)
+                                .padding(.vertical, 11)
+                                .background(Color(red: 0x28 / 255.0, green: 0x28 / 255.0, blue: 0x28 / 255.0))
+                                .cornerRadius(24)
+                        }
                     }
                 } else {
                     ScrollView {
@@ -273,6 +315,13 @@ struct BrandAccountPickerSheet: View {
                                     .padding(.horizontal, 16)
                                 }
                                 .buttonStyle(.plain)
+                            }
+
+                            Button(action: onSwitchInWeb) {
+                                Text("Switch via YouTube Music Web")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundColor(Color(white: 0.78))
+                                    .padding(.top, 12)
                             }
                         }
                         .padding(.bottom, 24)
