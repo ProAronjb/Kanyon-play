@@ -514,14 +514,16 @@ final class AppState: ObservableObject {
         self.authChecked = true
         webAudioEngine.reloadSession()
         Task { [weak self] in
-            let accounts = await YouTubeMusicAPI.shared.fetchBrandAccounts()
             guard let self else { return }
+            let webJSON = await self.webAudioEngine.fetchAccountsViaWebView()
+            let accounts = await YouTubeMusicAPI.shared.fetchBrandAccounts(webViewJSONText: webJSON)
             self.brandAccounts = accounts
             if accounts.count >= 2 {
                 self.showAccountPicker = true
             } else {
                 if let only = accounts.first {
                     YouTubeMusicAPI.shared.saveSelectedPageId(only.id)
+                    YouTubeMusicAPI.shared.saveAuthUser("\(only.authUserIndex)")
                 }
                 self.syncAllFromYouTubeMusic()
             }
@@ -535,8 +537,9 @@ final class AppState: ObservableObject {
         accountsError = nil
         showAccountPicker = true
         Task { [weak self] in
-            let accounts = await YouTubeMusicAPI.shared.fetchBrandAccounts()
             guard let self else { return }
+            let webJSON = await self.webAudioEngine.fetchAccountsViaWebView()
+            let accounts = await YouTubeMusicAPI.shared.fetchBrandAccounts(webViewJSONText: webJSON)
             self.isLoadingAccounts = false
             self.brandAccounts = accounts
             if accounts.isEmpty {
@@ -567,6 +570,7 @@ final class AppState: ObservableObject {
     func switchAccount(to selected: KanyonAccountItem) {
         showAccountPicker = false
         YouTubeMusicAPI.shared.saveSelectedPageId(selected.id)
+        YouTubeMusicAPI.shared.saveAuthUser("\(selected.authUserIndex)")
         // Clear in-memory views so YouTube Music is the single source of truth.
         account = KanyonAccountInfo(name: selected.name, email: selected.handle, avatarUrl: selected.avatarUrl)
         homeSections = []
@@ -595,7 +599,15 @@ final class AppState: ObservableObject {
             self.homeSections = page.sections
             self.homeContinuation = page.continuation
             if !page.moodChips.isEmpty { self.moodChips = page.moodChips }
-            self.homeError = page.sections.isEmpty ? "Could not load home feed. Check your connection and retry." : nil
+            if page.sections.isEmpty {
+                if let msg = page.errorMessage, !msg.isEmpty {
+                    self.homeError = "Could not load home feed (\(msg))."
+                } else {
+                    self.homeError = "Could not load home feed. Check your connection and retry."
+                }
+            } else {
+                self.homeError = nil
+            }
             self.likedSongs = lib.likedSongs
             self.userPlaylists = lib.playlists
             self.followedArtists = lib.artists
@@ -654,7 +666,11 @@ final class AppState: ObservableObject {
                 self.moodChips = page.moodChips
             }
             if page.sections.isEmpty {
-                self.homeError = "Could not load home feed. Check your connection and retry."
+                if let msg = page.errorMessage, !msg.isEmpty {
+                    self.homeError = "Could not load home feed (\(msg))."
+                } else {
+                    self.homeError = "Could not load home feed. Check your connection and retry."
+                }
             }
         }
     }
@@ -701,6 +717,9 @@ final class AppState: ObservableObject {
             self.searchVideos = result.videos
             self.searchAlbums = result.albums
             self.searchPlaylists = result.playlists
+            if let msg = result.errorMessage, !msg.isEmpty {
+                self.searchError = "Search failed (\(msg))."
+            }
         }
     }
 

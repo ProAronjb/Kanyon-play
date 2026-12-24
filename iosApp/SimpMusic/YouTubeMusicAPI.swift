@@ -98,6 +98,14 @@ struct YTHomePage: Sendable {
     let sections: [KanyonHomeSection]
     let moodChips: [KanyonMoodChip]
     let continuation: String?
+    let errorMessage: String?
+
+    nonisolated init(sections: [KanyonHomeSection], moodChips: [KanyonMoodChip], continuation: String?, errorMessage: String? = nil) {
+        self.sections = sections
+        self.moodChips = moodChips
+        self.continuation = continuation
+        self.errorMessage = errorMessage
+    }
 }
 
 struct YTSearchResult: Sendable {
@@ -106,6 +114,28 @@ struct YTSearchResult: Sendable {
     let videos: [KanyonTrackItem]
     let albums: [KanyonPlaylistItem]
     let playlists: [KanyonPlaylistItem]
+    let errorMessage: String?
+
+    nonisolated init(
+        artists: [KanyonArtistItem],
+        songs: [KanyonTrackItem],
+        videos: [KanyonTrackItem],
+        albums: [KanyonPlaylistItem],
+        playlists: [KanyonPlaylistItem],
+        errorMessage: String? = nil
+    ) {
+        self.artists = artists
+        self.songs = songs
+        self.videos = videos
+        self.albums = albums
+        self.playlists = playlists
+        self.errorMessage = errorMessage
+    }
+}
+
+private struct YTMHTTPError: Error, LocalizedError, Sendable {
+    let statusCode: Int
+    var errorDescription: String? { "HTTP \(statusCode)" }
 }
 
 struct YTUserLibrary: Sendable {
@@ -128,6 +158,7 @@ nonisolated final class YouTubeMusicAPI: @unchecked Sendable {
 
     nonisolated private static let cookieKey = "kanyon.ytm.cookie"
     nonisolated private static let pageIdKey = "kanyon.ytm.pageId"
+    nonisolated private static let authUserKey = "kanyon.ytm.authUser"
     nonisolated private static let origin = "https://music.youtube.com"
     nonisolated private static let webRemixVersion = "1.20260304.03.00"
     nonisolated private static let iosClientVersion = "19.45.4"
@@ -142,13 +173,16 @@ nonisolated final class YouTubeMusicAPI: @unchecked Sendable {
     private let lock = NSLock()
     private var cachedCookie: String
     private var cachedPageId: String
+    private var cachedAuthUser: String
     private var cachedVisitorData: String = ""
     private var streamCache: [String: (result: YTStreamResult, fetchedAt: Date)] = [:]
     private let session: URLSession
 
     nonisolated private init() {
         self.cachedCookie = UserDefaults.standard.string(forKey: Self.cookieKey) ?? ""
-        self.cachedPageId = UserDefaults.standard.string(forKey: Self.pageIdKey) ?? ""
+        self.cachedPageId = Self.sanitizePageId(UserDefaults.standard.string(forKey: Self.pageIdKey) ?? "")
+        let savedAuthUser = UserDefaults.standard.string(forKey: Self.authUserKey) ?? "0"
+        self.cachedAuthUser = savedAuthUser.isEmpty ? "0" : savedAuthUser
         let config = URLSessionConfiguration.default
         config.httpMaximumConnectionsPerHost = 6
         config.timeoutIntervalForRequest = 12
@@ -159,6 +193,18 @@ nonisolated final class YouTubeMusicAPI: @unchecked Sendable {
 
     // MARK: Cookie & Brand Account PageId Management
 
+    nonisolated static func sanitizePageId(_ raw: String) -> String {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty,
+              trimmed != "undefined",
+              trimmed != "null",
+              !trimmed.contains("||"),
+              !trimmed.contains(" ") else {
+            return ""
+        }
+        return trimmed
+    }
+
     nonisolated var cookie: String {
         lock.lock()
         defer { lock.unlock() }
@@ -168,12 +214,23 @@ nonisolated final class YouTubeMusicAPI: @unchecked Sendable {
     nonisolated var selectedPageId: String {
         lock.lock()
         defer { lock.unlock() }
-        return cachedPageId
+        return Self.sanitizePageId(cachedPageId)
+    }
+
+    nonisolated var authUser: String {
+        lock.lock()
+        defer { lock.unlock() }
+        return cachedAuthUser.isEmpty ? "0" : cachedAuthUser
     }
 
     nonisolated var isLoggedIn: Bool {
         let c = cookie
-        return !c.isEmpty && (c.contains("SAPISID=") || c.contains("__Secure-3PAPISID=") || c.contains("SID="))
+        return !c.isEmpty && (
+            c.contains("SAPISID=")
+                || c.contains("__Secure-3PAPISID=")
+                || c.contains("__Secure-1PAPISID=")
+                || c.contains("SID=")
+        )
     }
 
     nonisolated func saveCookie(_ newCookie: String) {
@@ -186,22 +243,39 @@ nonisolated final class YouTubeMusicAPI: @unchecked Sendable {
     }
 
     nonisolated func saveSelectedPageId(_ pageId: String) {
-        let trimmed = pageId.trimmingCharacters(in: .whitespacesAndNewlines)
+        let clean = Self.sanitizePageId(pageId)
         lock.lock()
-        cachedPageId = trimmed
+        cachedPageId = clean
         lock.unlock()
-        UserDefaults.standard.set(trimmed, forKey: Self.pageIdKey)
-        AppDiagnosticsLog.shared.log("Auth", "Selected pageId='\(trimmed.isEmpty ? "primary" : trimmed)'")
+        UserDefaults.standard.set(clean, forKey: Self.pageIdKey)
+        AppDiagnosticsLog.shared.log("Auth", "Selected pageId='\(clean.isEmpty ? "primary" : clean)'")
+    }
+
+    nonisolated func saveAuthUser(_ index: String) {
+        let trimmed = index.trimmingCharacters(in: .whitespacesAndNewlines)
+        let safe = (Int(trimmed) != nil) ? trimmed : "0"
+        lock.lock()
+        cachedAuthUser = safe
+        lock.unlock()
+        UserDefaults.standard.set(safe, forKey: Self.authUserKey)
+    }
+
+    nonisolated func saveVisitorData(_ value: String) {
+        let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        writeCachedVisitorData(trimmed)
     }
 
     nonisolated func clearCookie() {
         lock.lock()
         cachedCookie = ""
         cachedPageId = ""
+        cachedAuthUser = "0"
         cachedVisitorData = ""
         lock.unlock()
         UserDefaults.standard.removeObject(forKey: Self.cookieKey)
         UserDefaults.standard.removeObject(forKey: Self.pageIdKey)
+        UserDefaults.standard.removeObject(forKey: Self.authUserKey)
         AppDiagnosticsLog.shared.log("Auth", "Cookie & pageId cleared")
     }
 
@@ -220,7 +294,8 @@ nonisolated final class YouTubeMusicAPI: @unchecked Sendable {
 
     nonisolated private func makeSAPISIDHash(cookieHeader: String) -> String? {
         guard let sapisid = extractCookieValue(name: "SAPISID", from: cookieHeader)
-                ?? extractCookieValue(name: "__Secure-3PAPISID", from: cookieHeader),
+                ?? extractCookieValue(name: "__Secure-3PAPISID", from: cookieHeader)
+                ?? extractCookieValue(name: "__Secure-1PAPISID", from: cookieHeader),
               !sapisid.isEmpty else {
             return nil
         }
@@ -261,7 +336,7 @@ nonisolated final class YouTubeMusicAPI: @unchecked Sendable {
         }
 
         if signedIn {
-            req.setValue("0", forHTTPHeaderField: "X-Goog-AuthUser")
+            req.setValue(authUser, forHTTPHeaderField: "X-Goog-AuthUser")
             if attachPageId {
                 let pageId = selectedPageId
                 if !pageId.isEmpty {
@@ -287,15 +362,62 @@ nonisolated final class YouTubeMusicAPI: @unchecked Sendable {
         let (data, resp) = try await session.data(for: req)
         let status = (resp as? HTTPURLResponse)?.statusCode ?? -1
         let ms = Int(Date().timeIntervalSince(start) * 1000)
-        AppDiagnosticsLog.shared.log("YTM", "\(endpoint) HTTP \(status) (\(ms)ms)")
+        AppDiagnosticsLog.shared.log("YTM", "\(endpoint) HTTP \(status) (signed=\(signedIn), pageId=\(attachPageId && !selectedPageId.isEmpty), \(ms)ms)")
 
         guard (200...299).contains(status) else {
-            throw URLError(.badServerResponse)
+            throw YTMHTTPError(statusCode: status)
         }
         guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
             throw URLError(.cannotParseResponse)
         }
         return json
+    }
+
+    /// Posts to InnerTube with automatic recovery:
+    /// 1. Signed-in with `X-Goog-PageId` / `onBehalfOfUser` (if valid).
+    /// 2. On HTTP 400/401/403, retries signed-in WITHOUT `X-Goog-PageId` / `onBehalfOfUser`.
+    /// 3. On HTTP 401/403 (or persistent 400), retries unsigned so Home/Search stay usable.
+    nonisolated private func postJSONWithRecovery(
+        endpoint: String,
+        extraBody: [String: Any] = [:],
+        queryItems: [URLQueryItem] = []
+    ) async throws -> [String: Any] {
+        var firstBody = extraBody
+        firstBody["context"] = webRemixContext(includePageId: true)
+
+        do {
+            return try await postJSON(
+                endpoint: endpoint,
+                body: firstBody,
+                queryItems: queryItems,
+                signedIn: isLoggedIn,
+                attachPageId: true
+            )
+        } catch let httpErr as YTMHTTPError where isLoggedIn && [400, 401, 403].contains(httpErr.statusCode) {
+            AppDiagnosticsLog.shared.log("YTM", "\(endpoint) recovered after HTTP \(httpErr.statusCode): retrying without pageId")
+            var noPageBody = extraBody
+            noPageBody["context"] = webRemixContext(includePageId: false)
+            do {
+                return try await postJSON(
+                    endpoint: endpoint,
+                    body: noPageBody,
+                    queryItems: queryItems,
+                    signedIn: true,
+                    attachPageId: false
+                )
+            } catch let secondErr as YTMHTTPError where [400, 401, 403].contains(secondErr.statusCode) {
+                AppDiagnosticsLog.shared.log("YTM", "\(endpoint) recovered after HTTP \(secondErr.statusCode): retrying unsigned")
+                var unsignedBody = extraBody
+                unsignedBody["context"] = webRemixContext(includePageId: false)
+                return try await postJSON(
+                    endpoint: endpoint,
+                    body: unsignedBody,
+                    queryItems: queryItems,
+                    signedIn: false,
+                    attachPageId: false
+                )
+            }
+        }
     }
 
     nonisolated private func readCachedStream(videoId: String) -> YTStreamResult? {
@@ -334,7 +456,7 @@ nonisolated final class YouTubeMusicAPI: @unchecked Sendable {
         lock.unlock()
     }
 
-    nonisolated private func webRemixContext() -> [String: Any] {
+    nonisolated private func webRemixContext(includePageId: Bool = true) -> [String: Any] {
         var clientDict: [String: Any] = [
             "clientName": "WEB_REMIX",
             "clientVersion": Self.webRemixVersion,
@@ -346,9 +468,11 @@ nonisolated final class YouTubeMusicAPI: @unchecked Sendable {
             clientDict["visitorData"] = vd
         }
         var ctx: [String: Any] = ["client": clientDict]
-        let pageId = selectedPageId
-        if !pageId.isEmpty {
-            ctx["user"] = ["onBehalfOfUser": pageId]
+        if includePageId {
+            let pageId = selectedPageId
+            if !pageId.isEmpty {
+                ctx["user"] = ["onBehalfOfUser": pageId]
+            }
         }
         return ctx
     }
@@ -448,7 +572,7 @@ nonisolated final class YouTubeMusicAPI: @unchecked Sendable {
     nonisolated func fetchAccountProfile() async -> KanyonAccountInfo? {
         guard isLoggedIn else { return nil }
         do {
-            let json = try await postJSON(endpoint: "account/account_menu", body: ["context": webRemixContext()])
+            let json = try await postJSONWithRecovery(endpoint: "account/account_menu")
             if let actions = json["actions"] as? [[String: Any]] {
                 for action in actions {
                     if let popup = action["openPopupAction"] as? [String: Any],
@@ -473,7 +597,7 @@ nonisolated final class YouTubeMusicAPI: @unchecked Sendable {
 
     nonisolated func fetchHome(params: String? = nil, continuation: String? = nil) async -> YTHomePage {
         do {
-            var body: [String: Any] = ["context": webRemixContext()]
+            var extraBody: [String: Any] = [:]
             var queryItems: [URLQueryItem] = []
             if let continuation, !continuation.isEmpty {
                 queryItems = [
@@ -482,13 +606,13 @@ nonisolated final class YouTubeMusicAPI: @unchecked Sendable {
                     URLQueryItem(name: "type", value: "next"),
                 ]
             } else {
-                body["browseId"] = "FEmusic_home"
+                extraBody["browseId"] = "FEmusic_home"
                 if let params, !params.isEmpty {
-                    body["params"] = params
+                    extraBody["params"] = params
                 }
             }
 
-            let json = try await postJSON(endpoint: "browse", body: body, queryItems: queryItems)
+            let json = try await postJSONWithRecovery(endpoint: "browse", extraBody: extraBody, queryItems: queryItems)
             var sections: [KanyonHomeSection] = []
             var moodChips: [KanyonMoodChip] = []
             var nextContinuation: String?
@@ -558,10 +682,11 @@ nonisolated final class YouTubeMusicAPI: @unchecked Sendable {
                 }
             }
 
-            return YTHomePage(sections: sections, moodChips: moodChips, continuation: nextContinuation)
+            return YTHomePage(sections: sections, moodChips: moodChips, continuation: nextContinuation, errorMessage: nil)
         } catch {
-            AppDiagnosticsLog.shared.log("Home", "fetchHome failed: \(error.localizedDescription)")
-            return YTHomePage(sections: [], moodChips: [], continuation: nil)
+            let reason = error.localizedDescription
+            AppDiagnosticsLog.shared.log("Home", "fetchHome failed: \(reason)")
+            return YTHomePage(sections: [], moodChips: [], continuation: nil, errorMessage: reason)
         }
     }
 
@@ -579,29 +704,40 @@ nonisolated final class YouTubeMusicAPI: @unchecked Sendable {
         async let albumsTask = searchFiltered(query: trimmed, params: "EgWKAQIYAWoKEAkQBRAKEAMQBA%3D%3D")
         async let playlistsTask = searchFiltered(query: trimmed, params: "EgWKAQIoAWoKEAkQBRAKEAMQBA%3D%3D")
 
-        let (artistsJson, songsJson, videosJson, albumsJson, playlistsJson) = await (
+        let (artistsRes, songsRes, videosRes, albumsRes, playlistsRes) = await (
             artistsTask, songsTask, videosTask, albumsTask, playlistsTask
         )
 
-        let artists = Self.extractShelfItems(from: artistsJson).compactMap { Self.parseArtistItem($0) }
-        let songs = Self.extractShelfItems(from: songsJson).compactMap { Self.parseListRowTrack($0, forceVideo: false) }
-        let videos = Self.extractShelfItems(from: videosJson).compactMap { Self.parseListRowTrack($0, forceVideo: true) }
-        let albums = Self.extractShelfItems(from: albumsJson).compactMap { Self.parsePlaylistItem($0, isAlbum: true) }
-        let playlists = Self.extractShelfItems(from: playlistsJson).compactMap { Self.parsePlaylistItem($0, isAlbum: false) }
+        let artists = Self.extractShelfItems(from: artistsRes.json).compactMap { Self.parseArtistItem($0) }
+        let songs = Self.extractShelfItems(from: songsRes.json).compactMap { Self.parseListRowTrack($0, forceVideo: false) }
+        let videos = Self.extractShelfItems(from: videosRes.json).compactMap { Self.parseListRowTrack($0, forceVideo: true) }
+        let albums = Self.extractShelfItems(from: albumsRes.json).compactMap { Self.parsePlaylistItem($0, isAlbum: true) }
+        let playlists = Self.extractShelfItems(from: playlistsRes.json).compactMap { Self.parsePlaylistItem($0, isAlbum: false) }
 
-        return YTSearchResult(artists: artists, songs: songs, videos: videos, albums: albums, playlists: playlists)
+        let allEmpty = artists.isEmpty && songs.isEmpty && videos.isEmpty && albums.isEmpty && playlists.isEmpty
+        let firstErr = allEmpty ? (artistsRes.error ?? songsRes.error ?? videosRes.error ?? albumsRes.error ?? playlistsRes.error) : nil
+
+        return YTSearchResult(
+            artists: artists,
+            songs: songs,
+            videos: videos,
+            albums: albums,
+            playlists: playlists,
+            errorMessage: firstErr
+        )
     }
 
-    nonisolated private func searchFiltered(query: String, params: String) async -> [String: Any]? {
+    nonisolated private func searchFiltered(query: String, params: String) async -> (json: [String: Any]?, error: String?) {
         do {
-            return try await postJSON(endpoint: "search", body: [
-                "context": webRemixContext(),
+            let json = try await postJSONWithRecovery(endpoint: "search", extraBody: [
                 "query": query,
                 "params": params,
             ])
+            return (json, nil)
         } catch {
-            AppDiagnosticsLog.shared.log("Search", "filter \(params.prefix(8)) failed: \(error.localizedDescription)")
-            return nil
+            let reason = error.localizedDescription
+            AppDiagnosticsLog.shared.log("Search", "filter \(params.prefix(8)) failed: \(reason)")
+            return (nil, reason)
         }
     }
 
@@ -732,12 +868,35 @@ nonisolated final class YouTubeMusicAPI: @unchecked Sendable {
         }
     }
 
-    // MARK: - Brand Accounts Picker (SimpMusic getAccountSwitcherEndpoint + accounts_list fallback)
+    // MARK: - Brand Accounts Picker (WKWebView session first, then URLSession fallback)
 
-    nonisolated func fetchBrandAccounts() async -> [KanyonAccountItem] {
+    nonisolated func parseBrandAccounts(from rawText: String) -> [KanyonAccountItem] {
+        var text = rawText.trimmingCharacters(in: .whitespacesAndNewlines)
+        if text.hasPrefix(")]}'") {
+            if let nl = text.firstIndex(of: "\n") {
+                text = String(text[text.index(after: nl)...])
+            }
+        }
+        guard let cleanData = text.data(using: .utf8),
+              let json = try? JSONSerialization.jsonObject(with: cleanData) as? [String: Any] else {
+            return []
+        }
+        return Self.parseAccountsList(from: json, selectedPageId: selectedPageId)
+    }
+
+    nonisolated func fetchBrandAccounts(webViewJSONText: String? = nil) async -> [KanyonAccountItem] {
+        // Primary: raw response fetched inside the live music.youtube.com WKWebView session.
+        if let raw = webViewJSONText, !raw.isEmpty {
+            let parsed = parseBrandAccounts(from: raw)
+            AppDiagnosticsLog.shared.log("Accounts", "WKWebView getAccountSwitcherEndpoint parsed=\(parsed.count)")
+            if !parsed.isEmpty {
+                return parsed
+            }
+        }
+
         guard isLoggedIn else { return [] }
 
-        // Primary: exact SimpMusic endpoint GET https://music.youtube.com/getAccountSwitcherEndpoint
+        // Secondary: URLSession GET https://music.youtube.com/getAccountSwitcherEndpoint
         if let url = URL(string: "https://music.youtube.com/getAccountSwitcherEndpoint") {
             var req = URLRequest(url: url)
             req.httpMethod = "GET"
@@ -745,7 +904,7 @@ nonisolated final class YouTubeMusicAPI: @unchecked Sendable {
             req.setValue(Self.origin, forHTTPHeaderField: "Origin")
             req.setValue(Self.origin, forHTTPHeaderField: "X-Origin")
             req.setValue("\(Self.origin)/", forHTTPHeaderField: "Referer")
-            req.setValue("0", forHTTPHeaderField: "X-Goog-AuthUser")
+            req.setValue(authUser, forHTTPHeaderField: "X-Goog-AuthUser")
             let c = cookie
             if !c.isEmpty {
                 req.setValue(c, forHTTPHeaderField: "Cookie")
@@ -755,19 +914,11 @@ nonisolated final class YouTubeMusicAPI: @unchecked Sendable {
             }
             if let (data, resp) = try? await session.data(for: req) {
                 let status = (resp as? HTTPURLResponse)?.statusCode ?? -1
-                if status == 200, var text = String(data: data, encoding: .utf8) {
-                    if text.hasPrefix(")]}'") {
-                        if let nl = text.firstIndex(of: "\n") {
-                            text = String(text[text.index(after: nl)...])
-                        }
-                    }
-                    if let cleanData = text.data(using: .utf8),
-                       let json = try? JSONSerialization.jsonObject(with: cleanData) as? [String: Any] {
-                        let parsed = Self.parseAccountsList(from: json, selectedPageId: selectedPageId)
-                        AppDiagnosticsLog.shared.log("Accounts", "getAccountSwitcherEndpoint HTTP \(status) parsed=\(parsed.count)")
-                        if !parsed.isEmpty {
-                            return parsed
-                        }
+                if status == 200, let text = String(data: data, encoding: .utf8) {
+                    let parsed = parseBrandAccounts(from: text)
+                    AppDiagnosticsLog.shared.log("Accounts", "getAccountSwitcherEndpoint HTTP \(status) parsed=\(parsed.count)")
+                    if !parsed.isEmpty {
+                        return parsed
                     }
                 } else {
                     AppDiagnosticsLog.shared.log("Accounts", "getAccountSwitcherEndpoint HTTP \(status)")
@@ -839,13 +990,9 @@ nonisolated final class YouTubeMusicAPI: @unchecked Sendable {
                         for tok in supported {
                             if let pTok = tok["pageIdToken"] as? [String: Any],
                                let pid = pTok["pageId"] as? String {
-                                pageId = pid
-                            } else if let dTok = tok["datasyncIdToken"] as? [String: Any],
-                                      let dId = dTok["datasyncIdToken"] as? String,
-                                      pageId.isEmpty {
-                                let parts = dId.components(separatedBy: "||")
-                                if let first = parts.first, !first.isEmpty {
-                                    pageId = first
+                                let clean = sanitizePageId(pid)
+                                if !clean.isEmpty {
+                                    pageId = clean
                                 }
                             } else if let aTok = tok["offlineCacheKeyToken"] as? [String: Any],
                                       let idx = aTok["clientCacheKey"] as? Int {

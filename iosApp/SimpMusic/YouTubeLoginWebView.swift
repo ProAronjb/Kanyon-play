@@ -85,15 +85,41 @@ struct YouTubeLoginSheet: View {
     @State private var showPasteCookie = false
     @State private var pastedCookie = ""
     @State private var captureTrigger = 0
+    @State private var isSaving = false
+    @State private var errorBanner: String?
 
     var body: some View {
         NavigationView {
-            YouTubeWebViewRepresentable(
-                mode: mode,
-                captureTrigger: captureTrigger
-            ) { cookieHeader in
-                onLoggedIn(cookieHeader)
-                dismiss()
+            VStack(spacing: 0) {
+                if let errorBanner {
+                    HStack(spacing: 8) {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .foregroundColor(.white)
+                        Text(errorBanner)
+                            .font(.caption.weight(.semibold))
+                            .foregroundColor(.white)
+                            .multilineTextAlignment(.leading)
+                        Spacer()
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 10)
+                    .background(Color.red.opacity(0.9))
+                }
+
+                YouTubeWebViewRepresentable(
+                    mode: mode,
+                    captureTrigger: captureTrigger,
+                    onCaptured: { cookieHeader in
+                        isSaving = false
+                        errorBanner = nil
+                        onLoggedIn(cookieHeader)
+                        dismiss()
+                    },
+                    onNoSession: { message in
+                        isSaving = false
+                        errorBanner = message
+                    }
+                )
             }
             .navigationTitle(mode == .addAccount ? "Sign In" : "Switch Account")
             .navigationBarTitleDisplayMode(.inline)
@@ -103,11 +129,27 @@ struct YouTubeLoginSheet: View {
                 }
                 ToolbarItem(placement: .navigationBarTrailing) {
                     HStack(spacing: 12) {
-                        Button("Use This Account") {
+                        Button {
+                            guard !isSaving else { return }
+                            isSaving = true
+                            errorBanner = nil
                             captureTrigger += 1
+                        } label: {
+                            if isSaving {
+                                HStack(spacing: 6) {
+                                    ProgressView()
+                                        .progressViewStyle(.circular)
+                                        .tint(Color(red: 0x1E / 255.0, green: 0xD7 / 255.0, blue: 0x60 / 255.0))
+                                        .scaleEffect(0.75)
+                                    Text("Saving...")
+                                }
+                            } else {
+                                Text("Use This Account")
+                            }
                         }
                         .font(.subheadline.bold())
                         .foregroundColor(Color(red: 0x1E / 255.0, green: 0xD7 / 255.0, blue: 0x60 / 255.0))
+                        .disabled(isSaving)
 
                         Button {
                             showPasteCookie = true
@@ -171,10 +213,11 @@ private struct PasteCookieSheet: View {
 private struct YouTubeWebViewRepresentable: UIViewRepresentable {
     let mode: YouTubeWebMode
     let captureTrigger: Int
-    let onCookieCaptured: (String) -> Void
+    let onCaptured: (String) -> Void
+    let onNoSession: (String) -> Void
 
     func makeCoordinator() -> Coordinator {
-        Coordinator(onCookieCaptured: onCookieCaptured)
+        Coordinator(onCaptured: onCaptured, onNoSession: onNoSession)
     }
 
     func makeUIView(context: Context) -> WKWebView {
@@ -201,19 +244,24 @@ private struct YouTubeWebViewRepresentable: UIViewRepresentable {
     }
 
     func updateUIView(_ uiView: WKWebView, context: Context) {
+        context.coordinator.webView = uiView
+        context.coordinator.onCaptured = onCaptured
+        context.coordinator.onNoSession = onNoSession
         if captureTrigger != context.coordinator.lastTrigger {
             context.coordinator.lastTrigger = captureTrigger
-            context.coordinator.captureCurrentSession()
+            context.coordinator.captureCurrentSession(from: uiView)
         }
     }
 
     final class Coordinator: NSObject, WKNavigationDelegate {
-        private let onCookieCaptured: (String) -> Void
+        var onCaptured: (String) -> Void
+        var onNoSession: (String) -> Void
         weak var webView: WKWebView?
         var lastTrigger = 0
 
-        init(onCookieCaptured: @escaping (String) -> Void) {
-            self.onCookieCaptured = onCookieCaptured
+        init(onCaptured: @escaping (String) -> Void, onNoSession: @escaping (String) -> Void) {
+            self.onCaptured = onCaptured
+            self.onNoSession = onNoSession
         }
 
         func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction,
@@ -221,29 +269,76 @@ private struct YouTubeWebViewRepresentable: UIViewRepresentable {
             decisionHandler(WKNavigationActionPolicy(rawValue: WKNavigationActionPolicy.allow.rawValue + 2) ?? .allow)
         }
 
-        func captureCurrentSession() {
-            guard let webView else { return }
-            webView.configuration.websiteDataStore.httpCookieStore.getAllCookies { [weak self] cookies in
-                guard let self else { return }
+        func captureCurrentSession(from activeWebView: WKWebView?) {
+            guard let targetWebView = activeWebView ?? webView else {
+                onNoSession("Could not access web view. Please try again.")
+                return
+            }
+            targetWebView.configuration.websiteDataStore.httpCookieStore.getAllCookies { [weak self] cookies in
                 let ytCookies = cookies.filter {
-                    $0.domain.contains("youtube.com") || $0.domain.contains("google.com")
+                    let d = $0.domain.lowercased()
+                    return d.contains("youtube.com") || d.contains("google.com")
                 }
                 let header = ytCookies.map { "\($0.name)=\($0.value)" }.joined(separator: "; ")
-                let js = "window.ytcfg && window.ytcfg.get ? JSON.stringify({ pageId: window.ytcfg.get('DELEGATED_SESSION_ID') || '', dataSyncId: window.ytcfg.get('DATASYNC_ID') || '', authUser: String(window.ytcfg.get('SESSION_INDEX') || '0'), userName: window.ytcfg.get('USER_NAME') || '' }) : '{}'"
+                let hasAuthToken = header.contains("SAPISID=")
+                    || header.contains("__Secure-3PAPISID=")
+                    || header.contains("__Secure-1PAPISID=")
+
+                let js = """
+                (function() {
+                    try {
+                        var cfg = window.ytcfg;
+                        var get = function(k) {
+                            try { return (cfg && typeof cfg.get === 'function') ? cfg.get(k) : ''; } catch (e) { return ''; }
+                        };
+                        var imgEl = document.querySelector('ytmusic-settings-button img, #avatar-btn img');
+                        var avatarUrl = (imgEl && imgEl.src) ? String(imgEl.src) : '';
+                        var si = get('SESSION_INDEX');
+                        return JSON.stringify({
+                            delegatedSessionId: String(get('DELEGATED_SESSION_ID') || ''),
+                            dataSyncId: String(get('DATASYNC_ID') || ''),
+                            sessionIndex: (si === undefined || si === null || si === '') ? '0' : String(si),
+                            visitorData: String(get('VISITOR_DATA') || ''),
+                            clientVersion: String(get('INNERTUBE_CLIENT_VERSION') || ''),
+                            avatarUrl: avatarUrl
+                        });
+                    } catch (e) {
+                        return JSON.stringify({ delegatedSessionId: '', dataSyncId: '', sessionIndex: '0', visitorData: '', clientVersion: '', avatarUrl: '' });
+                    }
+                })();
+                """
+
                 Task { @MainActor [weak self] in
                     guard let self else { return }
-                    if let result = try? await webView.evaluateJavaScript(js) as? String,
+                    guard hasAuthToken else {
+                        AppDiagnosticsLog.shared.log("Auth", "Use This Account tapped with zero Google auth tokens")
+                        self.onNoSession("Please sign in to YouTube Music first")
+                        return
+                    }
+
+                    var delegatedSessionId = ""
+                    var sessionIndex = "0"
+                    var visitorData = ""
+
+                    if let result = try? await targetWebView.evaluateJavaScript(js) as? String,
                        let data = result.data(using: .utf8),
                        let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
-                        let pageId = (obj["pageId"] as? String) ?? ""
-                        let dataSyncId = (obj["dataSyncId"] as? String) ?? ""
-                        if !pageId.isEmpty {
-                            YouTubeMusicAPI.shared.saveSelectedPageId(pageId)
-                        } else if !dataSyncId.isEmpty, let first = dataSyncId.components(separatedBy: "||").first, !first.isEmpty {
-                            YouTubeMusicAPI.shared.saveSelectedPageId(first)
-                        }
+                        delegatedSessionId = YouTubeMusicAPI.sanitizePageId((obj["delegatedSessionId"] as? String) ?? "")
+                        sessionIndex = (obj["sessionIndex"] as? String) ?? "0"
+                        visitorData = (obj["visitorData"] as? String) ?? ""
+                    } else {
+                        AppDiagnosticsLog.shared.log("Auth", "ytcfg JS eval unavailable; saving captured cookies anyway")
                     }
-                    self.onCookieCaptured(header)
+
+                    // Only save delegatedSessionId as X-Goog-PageId (never poison with primary gaia DATASYNC_ID).
+                    YouTubeMusicAPI.shared.saveCookie(header)
+                    YouTubeMusicAPI.shared.saveSelectedPageId(delegatedSessionId)
+                    YouTubeMusicAPI.shared.saveAuthUser(sessionIndex)
+                    if !visitorData.isEmpty {
+                        YouTubeMusicAPI.shared.saveVisitorData(visitorData)
+                    }
+                    AppDiagnosticsLog.shared.log("Auth", "Session saved: pageId='\(delegatedSessionId.isEmpty ? "primary" : delegatedSessionId)' authUser=\(sessionIndex)")
+                    self.onCaptured(header)
                 }
             }
         }

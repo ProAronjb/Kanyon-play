@@ -196,6 +196,36 @@ final class KanyonWebAudioEngine: NSObject, WKNavigationDelegate, WKScriptMessag
         webView.load(URLRequest(url: Self.homeURL))
     }
 
+    /// Executes `fetch('/getAccountSwitcherEndpoint', { credentials: 'include' })` inside the live
+    /// `music.youtube.com` `WKWebView` so Brand Account discovery uses the exact browser cookies.
+    func fetchAccountsViaWebView() async -> String? {
+        guard let host = webView.url?.host?.lowercased(), host.contains("music.youtube.com") else {
+            AppDiagnosticsLog.shared.log("WebAudio", "fetchAccountsViaWebView skipped (not on music.youtube.com)")
+            return nil
+        }
+        let body = """
+        const r = await fetch('https://music.youtube.com/getAccountSwitcherEndpoint', {
+            method: 'GET',
+            credentials: 'include',
+            headers: { 'Accept': '*/*' }
+        });
+        if (!r.ok) { return ''; }
+        return await r.text();
+        """
+        do {
+            let result = try await webView.callAsyncJavaScript(body, arguments: [:], in: nil, contentWorld: .page)
+            if let text = result as? String, !text.isEmpty {
+                AppDiagnosticsLog.shared.log("WebAudio", "fetchAccountsViaWebView got \(text.count) chars")
+                return text
+            }
+            AppDiagnosticsLog.shared.log("WebAudio", "fetchAccountsViaWebView returned empty response")
+            return nil
+        } catch {
+            AppDiagnosticsLog.shared.log("WebAudio", "fetchAccountsViaWebView error: \(error.localizedDescription)")
+            return nil
+        }
+    }
+
     // MARK: - Private Helpers
 
     private func navigateToWatchPage(videoId: String) {
