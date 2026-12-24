@@ -1,4 +1,5 @@
 import SwiftUI
+import WebKit
 
 struct ContentView: View {
     @EnvironmentObject private var state: AppState
@@ -7,6 +8,11 @@ struct ContentView: View {
 
     var body: some View {
         ZStack(alignment: .bottom) {
+            KanyonWebAudioHostView(webView: state.webAudioEngine.webView)
+                .frame(width: 1, height: 1)
+                .opacity(0.01)
+                .allowsHitTesting(false)
+
             ZStack {
                 switch state.selectedTab {
                 case .home:
@@ -321,4 +327,14 @@ struct UserAvatarBadge: View {
             .frame(width: size, height: size)
         }
     }
+}
+
+private struct KanyonWebAudioHostView: UIViewRepresentable {
+    let webView: WKWebView
+
+    func makeUIView(context: Context) -> WKWebView {
+        webView
+    }
+
+    func updateUIView(_ uiView: WKWebView, context: Context) {}
 }

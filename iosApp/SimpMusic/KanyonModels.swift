@@ -353,18 +353,10 @@ final class AppState: ObservableObject {
     @Published var isLoadingLyrics = false
     @Published var currentArtistBrief: KanyonArtistPageData?
 
-    private var player: AVPlayer?
-    private var timeObserverToken: Any?
-    private var tapStartTime: Date?
-    private var endObserver: NSObjectProtocol?
-    private var failedObserver: NSObjectProtocol?
-    private var statusObservation: NSKeyValueObservation?
-    private var streamTask: Task<Void, Never>?
+    let webAudioEngine = KanyonWebAudioEngine()
     private var extrasTask: Task<Void, Never>?
     private var artworkTask: Task<Void, Never>?
     private var searchTask: Task<Void, Never>?
-    private var streamCandidates: [YTStreamResult] = []
-    private var currentCandidateIndex: Int = 0
     private var isAppInBackground = false
     private var lastArtworkImage: UIImage?
 
@@ -374,19 +366,75 @@ final class AppState: ObservableObject {
         let savedQ = UserDefaults.standard.string(forKey: "kanyon.audioQuality") ?? AudioQuality.medium.rawValue
         self.audioQuality = AudioQuality(rawValue: savedQ) ?? .medium
         self.contentCountry = UserDefaults.standard.string(forKey: "kanyon.contentCountry") ?? "IN"
-        KanyonLocalAudioProxy.shared.startIfNeeded()
+        configureAudioSession()
+        setupWebAudioCallbacks()
         YouTubeMusicAPI.shared.prewarmVisitorData()
+        webAudioEngine.prewarm()
         setupRemoteCommands()
         checkAuth()
     }
 
+    private func configureAudioSession() {
+        let session = AVAudioSession.sharedInstance()
+        do {
+            try session.setCategory(.playback, mode: .default)
+            try session.setActive(true)
+        } catch {
+            AppDiagnosticsLog.shared.log("Audio", "AVAudioSession activation warning: \(error.localizedDescription)")
+        }
+    }
+
+    private func setupWebAudioCallbacks() {
+        webAudioEngine.onTimeUpdate = { [weak self] currentTime, duration in
+            guard let self else { return }
+            guard self.currentTrack != nil else { return }
+            if currentTime.isFinite && currentTime >= 0 {
+                self.currentTimeSec = currentTime
+            }
+            if duration.isFinite && duration > 0 {
+                self.durationSec = duration
+            }
+            if !self.isAppInBackground {
+                self.updateNowPlayingInfo()
+            }
+        }
+
+        webAudioEngine.onStateChange = { [weak self] state in
+            guard let self else { return }
+            switch state {
+            case .playing:
+                self.isPlaying = true
+                self.isBuffering = false
+                self.playbackError = nil
+            case .buffering:
+                self.isBuffering = true
+            case .paused:
+                self.isPlaying = false
+                self.isBuffering = false
+            case .ended:
+                self.isPlaying = false
+                self.isBuffering = false
+            case .unstarted, .cued:
+                break
+            }
+            self.updateNowPlayingInfo()
+        }
+
+        webAudioEngine.onTrackEnded = { [weak self] in
+            self?.handleTrackEnded()
+        }
+
+        webAudioEngine.onError = { [weak self] message in
+            guard let self else { return }
+            self.isBuffering = false
+            self.isPlaying = false
+            self.playbackError = message
+            self.updateNowPlayingInfo()
+        }
+    }
+
     func setSceneActive(_ active: Bool) {
         isAppInBackground = !active
-        if active && isPlaying {
-            attachTimeObserver()
-        } else if !active {
-            detachTimeObserver()
-        }
     }
 
     func openArtist(channelId: String) {
@@ -464,6 +512,7 @@ final class AppState: ObservableObject {
         YouTubeMusicAPI.shared.saveCookie(cookie)
         self.isYouTubeLoggedIn = true
         self.authChecked = true
+        webAudioEngine.reloadSession()
         Task { [weak self] in
             let accounts = await YouTubeMusicAPI.shared.fetchBrandAccounts()
             guard let self else { return }
@@ -511,6 +560,7 @@ final class AppState: ObservableObject {
         followedArtists = []
         activeArtistId = nil
         activePlaylist = nil
+        webAudioEngine.reloadSession()
         syncAllFromYouTubeMusic()
     }
 
@@ -527,6 +577,7 @@ final class AppState: ObservableObject {
         followedArtists = []
         activeArtistId = nil
         activePlaylist = nil
+        webAudioEngine.reloadSession()
         syncAllFromYouTubeMusic()
     }
 
@@ -555,11 +606,14 @@ final class AppState: ObservableObject {
     }
 
     func logout() {
-        streamTask?.cancel()
-        player?.pause()
+        extrasTask?.cancel()
+        artworkTask?.cancel()
+        webAudioEngine.pause()
         isPlaying = false
+        isBuffering = false
         currentTrack = nil
         YouTubeMusicAPI.shared.clearCookie()
+        webAudioEngine.reloadSession()
         isYouTubeLoggedIn = false
         account = nil
         brandAccounts = []
@@ -739,14 +793,10 @@ final class AppState: ObservableObject {
 
     private func startPlayback(of track: KanyonTrackItem) {
         // Cancel any previous in-flight requests so rapid tapping never races.
-        streamTask?.cancel()
         extrasTask?.cancel()
         artworkTask?.cancel()
-        statusObservation?.invalidate()
-        statusObservation = nil
-        detachTimeObserver()
 
-        // Instant UI feedback before network returns.
+        // Instant UI feedback before WebView starts audio.
         currentTrack = track
         playbackError = nil
         isBuffering = true
@@ -763,167 +813,16 @@ final class AppState: ObservableObject {
 
         // Always fetch 720x720 artwork & dynamic palette immediately (even if Now Playing is closed).
         loadArtworkAndPalette(for: track)
+        fetchExtras(for: track, durationSec: track.durationSeconds)
+        configureAudioSession()
         updateNowPlayingInfo()
 
-        tapStartTime = Date()
-        streamTask = Task { [weak self] in
-            let quality = self?.audioQuality ?? .medium
-            let candidates = await YouTubeMusicAPI.shared.resolveStreamCandidates(videoId: track.id, quality: quality)
-            guard let self, !Task.isCancelled, self.currentTrack?.id == track.id else { return }
-            guard !candidates.isEmpty else {
-                self.isBuffering = false
-                self.playbackError = "Unable to resolve audio stream"
-                return
-            }
-
-            self.streamCandidates = candidates
-            self.currentCandidateIndex = 0
-            let expectedSec = candidates.first?.durationSeconds ?? 0
-            self.fetchExtras(for: track, durationSec: expectedSec > 0 ? expectedSec : track.durationSeconds)
-            self.playCandidate(at: 0, for: track)
-
-            // Pre-resolve the next track in queue in background for instant skipping.
-            let nextIdx = self.currentIndex + 1
-            if self.queue.indices.contains(nextIdx) {
-                let nextId = self.queue[nextIdx].id
-                if !nextId.isEmpty {
-                    Task.detached {
-                        _ = await YouTubeMusicAPI.shared.resolveStreamCandidates(videoId: nextId, quality: quality)
-                    }
-                }
-            }
-        }
-    }
-
-    private func playCandidate(at index: Int, for track: KanyonTrackItem) {
-        guard streamCandidates.indices.contains(index), currentTrack?.id == track.id else {
-            isBuffering = false
-            isPlaying = false
-            playbackError = "Playback failed"
-            return
-        }
-
-        statusObservation?.invalidate()
-        statusObservation = nil
-        if let endObserver {
-            NotificationCenter.default.removeObserver(endObserver)
-            self.endObserver = nil
-        }
-        if let failedObserver {
-            NotificationCenter.default.removeObserver(failedObserver)
-            self.failedObserver = nil
-        }
-
-        let stream = streamCandidates[index]
-        currentCandidateIndex = index
-        playbackError = nil
-        isBuffering = true
-        AppDiagnosticsLog.shared.log("Player", "Trying candidate #\(index + 1) \(stream.clientUsed) for \(track.id)")
-
-        let session = AVAudioSession.sharedInstance()
-        try? session.setCategory(.playback, mode: .default)
-        try? session.setActive(true)
-
-        let isHLS = stream.clientUsed.contains("HLS") || stream.url.absoluteString.contains(".m3u8")
-        let playURL: URL
-        if isHLS {
-            playURL = stream.url
-        } else {
-            let ua = stream.headers["User-Agent"] ?? "com.google.android.apps.youtube.vr.oculus/1.65.10 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip"
-            let ct = stream.clientUsed.contains("ITAG18") ? "video/mp4" : "audio/mp4"
-            playURL = KanyonLocalAudioProxy.shared.registerStream(url: stream.url, userAgent: ua, contentType: ct) ?? stream.url
-        }
-        let item = AVPlayerItem(url: playURL)
-        // Instant start on 1 Mbps data.
-        item.preferredForwardBufferDuration = 1.5
-        item.canUseNetworkResourcesForLiveStreamingWhilePaused = true
-
-        let expectedSec = stream.durationSeconds > 0 ? stream.durationSeconds : track.durationSeconds
-        if expectedSec > 0 {
-            self.durationSec = Double(expectedSec)
-        }
-
-        self.endObserver = NotificationCenter.default.addObserver(
-            forName: .AVPlayerItemDidPlayToEndTime,
-            object: item,
-            queue: .main
-        ) { [weak self] _ in
-            Task { @MainActor in
-                self?.handleTrackEnded()
-            }
-        }
-
-        self.failedObserver = NotificationCenter.default.addObserver(
-            forName: .AVPlayerItemFailedToPlayToEndTime,
-            object: item,
-            queue: .main
-        ) { [weak self] note in
-            let err = note.userInfo?[AVPlayerItemFailedToPlayToEndTimeErrorKey] as? NSError
-            let logEvent = item.errorLog()?.events.last
-            let detail = "domain=\(err?.domain ?? "?") code=\(err?.code ?? -1) status=\(logEvent?.errorStatusCode ?? -1) comment=\(logEvent?.errorComment ?? "") msg=\(err?.localizedDescription ?? "")"
-            Task { @MainActor [weak self] in
-                guard let self, self.currentTrack?.id == track.id else { return }
-                AppDiagnosticsLog.shared.log("Player", "FailedToPlayToEnd \(stream.clientUsed): \(detail)")
-                self.advanceCandidateOrFail(for: track)
-            }
-        }
-
-        self.statusObservation = item.observe(\.status, options: [.new, .initial]) { [weak self] observed, _ in
-            let status = observed.status
-            let rawDuration = observed.duration.seconds
-            let nsErr = observed.error as NSError?
-            let logEvent = observed.errorLog()?.events.last
-            let errDetail = "domain=\(nsErr?.domain ?? "?") code=\(nsErr?.code ?? -1) status=\(logEvent?.errorStatusCode ?? -1) comment=\(logEvent?.errorComment ?? "") msg=\(nsErr?.localizedDescription ?? "")"
-            Task { @MainActor [weak self] in
-                guard let self, self.currentTrack?.id == track.id, self.currentCandidateIndex == index else { return }
-                if status == .readyToPlay {
-                    if expectedSec > 0 {
-                        if rawDuration.isFinite && rawDuration > 0 && rawDuration <= Double(expectedSec) * 1.25 {
-                            self.durationSec = rawDuration
-                        } else {
-                            self.durationSec = Double(expectedSec)
-                        }
-                    } else if rawDuration.isFinite && rawDuration > 0 {
-                        self.durationSec = rawDuration
-                    }
-                    self.isBuffering = false
-                    if let start = self.tapStartTime {
-                        let ms = Int(Date().timeIntervalSince(start) * 1000)
-                        AppDiagnosticsLog.shared.log("Player", "READY \(stream.clientUsed) for \(track.id) in \(ms)ms")
-                        self.tapStartTime = nil
-                    }
-                    self.updateNowPlayingInfo()
-                } else if status == .failed {
-                    AppDiagnosticsLog.shared.log("Player", "Item FAILED \(stream.clientUsed) for \(track.id): \(errDetail)")
-                    self.advanceCandidateOrFail(for: track)
-                }
-            }
-        }
-
-        if self.player == nil {
-            let p = AVPlayer(playerItem: item)
-            p.automaticallyWaitsToMinimizeStalling = false
-            self.player = p
-        } else {
-            self.player?.automaticallyWaitsToMinimizeStalling = false
-            self.player?.replaceCurrentItem(with: item)
-        }
-
-        self.player?.play()
-        self.isPlaying = true
-        self.attachTimeObserver()
-        self.updateNowPlayingInfo()
-    }
-
-    private func advanceCandidateOrFail(for track: KanyonTrackItem) {
-        let nextIndex = currentCandidateIndex + 1
-        if streamCandidates.indices.contains(nextIndex) {
-            playCandidate(at: nextIndex, for: track)
-        } else {
-            isBuffering = false
-            isPlaying = false
-            playbackError = "Playback failed"
-        }
+        webAudioEngine.loadAndPlay(
+            videoId: track.id,
+            title: track.title,
+            artist: track.artist,
+            artworkUrl: track.highResThumbnailUrl
+        )
     }
 
     private func loadArtworkAndPalette(for track: KanyonTrackItem) {
@@ -980,7 +879,7 @@ final class AppState: ObservableObject {
         switch repeatMode {
         case .one:
             seek(to: 0)
-            player?.play()
+            webAudioEngine.play()
             isPlaying = true
         case .all:
             playNext()
@@ -989,23 +888,21 @@ final class AppState: ObservableObject {
                 playNext()
             } else {
                 isPlaying = false
-                detachTimeObserver()
+                isBuffering = false
                 updateNowPlayingInfo()
             }
         }
     }
 
     func togglePlayPause() {
-        guard let player else { return }
+        guard currentTrack != nil else { return }
         if isPlaying {
-            player.pause()
+            webAudioEngine.pause()
             isPlaying = false
-            detachTimeObserver()
         } else {
-            try? AVAudioSession.sharedInstance().setActive(true)
-            player.play()
+            configureAudioSession()
+            webAudioEngine.play()
             isPlaying = true
-            attachTimeObserver()
         }
         updateNowPlayingInfo()
     }
@@ -1044,8 +941,7 @@ final class AppState: ObservableObject {
 
     func seek(to seconds: Double) {
         let clamped = max(0, min(seconds, durationSec > 0 ? durationSec : seconds))
-        let cmTime = CMTime(seconds: clamped, preferredTimescale: 600)
-        player?.seek(to: cmTime)
+        webAudioEngine.seek(to: clamped)
         currentTimeSec = clamped
         updateNowPlayingInfo()
     }
@@ -1061,33 +957,6 @@ final class AppState: ObservableObject {
         }
     }
 
-    private func attachTimeObserver() {
-        detachTimeObserver()
-        guard let player, !isAppInBackground else { return }
-        let interval = CMTime(seconds: 0.5, preferredTimescale: 600)
-        timeObserverToken = player.addPeriodicTimeObserver(forInterval: interval, queue: .main) { [weak self] time in
-            Task { @MainActor [weak self] in
-                guard let self else { return }
-                let sec = time.seconds
-                if sec.isFinite && sec >= 0 {
-                    if self.durationSec > 0 && sec >= self.durationSec {
-                        self.currentTimeSec = self.durationSec
-                        self.handleTrackEnded()
-                    } else {
-                        self.currentTimeSec = sec
-                    }
-                }
-            }
-        }
-    }
-
-    private func detachTimeObserver() {
-        if let token = timeObserverToken, let player {
-            player.removeTimeObserver(token)
-        }
-        timeObserverToken = nil
-    }
-
     private func setupRemoteCommands() {
         let commandCenter = MPRemoteCommandCenter.shared()
         commandCenter.playCommand.addTarget { [weak self] _ in
@@ -1100,6 +969,10 @@ final class AppState: ObservableObject {
             Task { @MainActor in
                 if self?.isPlaying == true { self?.togglePlayPause() }
             }
+            return .success
+        }
+        commandCenter.togglePlayPauseCommand.addTarget { [weak self] _ in
+            Task { @MainActor in self?.togglePlayPause() }
             return .success
         }
         commandCenter.nextTrackCommand.addTarget { [weak self] _ in
