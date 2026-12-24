@@ -36,17 +36,17 @@ struct HomeView: View {
                 } else {
                     ScrollView {
                         LazyVStack(alignment: .leading, spacing: 26) {
-                            if let first = state.homeSections.first {
-                                startListeningSection(first)
-                            }
-
-                            ForEach(Array(state.homeSections.dropFirst().enumerated()), id: \.element.id) { idx, section in
-                                carouselSection(
-                                    title: idx == 0 ? "To get you started" : (idx == 1 ? "Based on your recent listening" : section.title),
-                                    tracks: section.tracks
-                                )
+                            let total = state.homeSections.count
+                            ForEach(Array(state.homeSections.enumerated()), id: \.offset) { idx, section in
+                                Group {
+                                    if section.isSongListShelf {
+                                        songListSection(section)
+                                    } else {
+                                        carouselSection(section)
+                                    }
+                                }
                                 .onAppear {
-                                    if section.id == state.homeSections.last?.id {
+                                    if idx >= max(0, total - 2) {
                                         state.loadMoreHome()
                                     }
                                 }
@@ -82,7 +82,7 @@ struct HomeView: View {
                 filterChip(title: "All", params: nil)
                 filterChip(title: "Music", params: nil)
 
-                ForEach(state.moodChips.prefix(6)) { chip in
+                ForEach(Array(state.moodChips.prefix(8).enumerated()), id: \.offset) { _, chip in
                     filterChip(title: chip.title, params: chip.params)
                 }
             }
@@ -107,24 +107,30 @@ struct HomeView: View {
         .buttonStyle(.plain)
     }
 
-    private func startListeningSection(_ section: KanyonHomeSection) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Jump into a session based on your tastes")
-                    .font(.caption)
+    private func sectionHeader(title: String, strapline: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            if !strapline.isEmpty {
+                Text(strapline.uppercased())
+                    .font(.caption2.weight(.semibold))
                     .foregroundColor(KanyonPalette.secondaryText(scheme))
-                Text("Start listening")
-                    .font(.title2.bold())
-                    .foregroundColor(KanyonPalette.primaryText(scheme))
             }
-            .padding(.horizontal, 16)
+            Text(title)
+                .font(.title3.bold())
+                .foregroundColor(KanyonPalette.primaryText(scheme))
+        }
+        .padding(.horizontal, 16)
+    }
 
-            let pages = chunkTracks(section.tracks, size: 3)
+    private func songListSection(_ section: KanyonHomeSection) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            sectionHeader(title: section.title, strapline: section.strapline)
+
+            let pages = chunkTracks(section.tracks, size: 4)
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(alignment: .top, spacing: 12) {
                     ForEach(Array(pages.enumerated()), id: \.offset) { _, pageTracks in
                         VStack(spacing: 10) {
-                            ForEach(pageTracks) { track in
+                            ForEach(Array(pageTracks.enumerated()), id: \.offset) { _, track in
                                 HStack(spacing: 12) {
                                     CachedAsyncImage(
                                         urlString: track.thumbnailUrl,
@@ -148,8 +154,10 @@ struct HomeView: View {
                                     Spacer()
 
                                     Menu {
-                                        Button(track.isLiked ? "Unlike" : "Like") {
-                                            state.toggleLike(for: track)
+                                        if !track.id.isEmpty {
+                                            Button(track.isLiked ? "Unlike" : "Like") {
+                                                state.toggleLike(for: track)
+                                            }
                                         }
                                         if !track.artistId.isEmpty {
                                             Button("Go to Artist") {
@@ -169,21 +177,7 @@ struct HomeView: View {
                                 }
                                 .contentShape(Rectangle())
                                 .onTapGesture {
-                                    if !track.id.isEmpty {
-                                        state.playTrack(track, in: section.tracks.filter { !$0.id.isEmpty }, sourceLabel: "Start listening")
-                                    } else if !track.playlistId.isEmpty || !track.browseId.isEmpty {
-                                        let targetId = track.playlistId.isEmpty ? track.browseId : track.playlistId
-                                        state.openPlaylist(
-                                            KanyonPlaylistItem(
-                                                id: targetId,
-                                                title: track.title,
-                                                author: track.artist,
-                                                thumbnailUrl: track.thumbnailUrl,
-                                                itemCount: "",
-                                                isAlbum: targetId.hasPrefix("MPRE")
-                                            )
-                                        )
-                                    }
+                                    openItem(track, in: section.tracks, sourceLabel: section.title)
                                 }
                             }
                         }
@@ -195,32 +189,15 @@ struct HomeView: View {
         }
     }
 
-    private func carouselSection(title: String, tracks: [KanyonTrackItem]) -> some View {
+    private func carouselSection(_ section: KanyonHomeSection) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(title)
-                .font(.title3.bold())
-                .foregroundColor(KanyonPalette.primaryText(scheme))
-                .padding(.horizontal, 16)
+            sectionHeader(title: section.title, strapline: section.strapline)
 
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(alignment: .top, spacing: 14) {
-                    ForEach(tracks) { track in
+                    ForEach(Array(section.tracks.enumerated()), id: \.offset) { _, track in
                         Button {
-                            if !track.id.isEmpty {
-                                state.playTrack(track, in: tracks.filter { !$0.id.isEmpty }, sourceLabel: title)
-                            } else if !track.playlistId.isEmpty || !track.browseId.isEmpty {
-                                let targetId = track.playlistId.isEmpty ? track.browseId : track.playlistId
-                                state.openPlaylist(
-                                    KanyonPlaylistItem(
-                                        id: targetId,
-                                        title: track.title,
-                                        author: track.artist,
-                                        thumbnailUrl: track.thumbnailUrl,
-                                        itemCount: "",
-                                        isAlbum: targetId.hasPrefix("MPRE")
-                                    )
-                                )
-                            }
+                            openItem(track, in: section.tracks, sourceLabel: section.title)
                         } label: {
                             VStack(alignment: .leading, spacing: 7) {
                                 CachedAsyncImage(
@@ -249,6 +226,26 @@ struct HomeView: View {
                 }
                 .padding(.horizontal, 16)
             }
+        }
+    }
+
+    private func openItem(_ track: KanyonTrackItem, in list: [KanyonTrackItem], sourceLabel: String) {
+        if !track.id.isEmpty {
+            state.playTrack(track, in: list.filter { !$0.id.isEmpty }, sourceLabel: sourceLabel)
+        } else if track.browseId.hasPrefix("UC") {
+            state.openArtist(channelId: track.browseId)
+        } else if !track.playlistId.isEmpty || !track.browseId.isEmpty {
+            let targetId = track.playlistId.isEmpty ? track.browseId : track.playlistId
+            state.openPlaylist(
+                KanyonPlaylistItem(
+                    id: targetId,
+                    title: track.title,
+                    author: track.artist,
+                    thumbnailUrl: track.thumbnailUrl,
+                    itemCount: "",
+                    isAlbum: targetId.hasPrefix("MPRE")
+                )
+            )
         }
     }
 

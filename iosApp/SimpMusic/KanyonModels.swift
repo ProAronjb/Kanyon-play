@@ -55,6 +55,13 @@ struct KanyonTrackItem: Identifiable, Equatable, Sendable {
     let browseId: String
     let playlistId: String
 
+    var uid: String {
+        if !id.isEmpty { return "v:\(id)" }
+        if !playlistId.isEmpty { return "p:\(playlistId)" }
+        if !browseId.isEmpty { return "b:\(browseId)" }
+        return "t:\(title)|\(artist)"
+    }
+
     nonisolated init(
         id: String,
         title: String,
@@ -89,11 +96,21 @@ struct KanyonTrackItem: Identifiable, Equatable, Sendable {
 struct KanyonHomeSection: Identifiable, Sendable {
     let id: String
     let title: String
+    let strapline: String
+    let isSongListShelf: Bool
     let tracks: [KanyonTrackItem]
 
-    nonisolated init(id: String, title: String, tracks: [KanyonTrackItem]) {
+    nonisolated init(
+        id: String,
+        title: String,
+        strapline: String = "",
+        isSongListShelf: Bool = false,
+        tracks: [KanyonTrackItem]
+    ) {
         self.id = id
         self.title = title
+        self.strapline = strapline
+        self.isSongListShelf = isSongListShelf
         self.tracks = tracks
     }
 }
@@ -557,7 +574,9 @@ final class AppState: ObservableObject {
             self.isLoadingMoreHome = false
             self.homeContinuation = page.continuation
             if !page.sections.isEmpty {
-                self.homeSections.append(contentsOf: page.sections)
+                let existingTitles = Set(self.homeSections.map { $0.title.lowercased() })
+                let uniqueNew = page.sections.filter { !existingTitles.contains($0.title.lowercased()) }
+                self.homeSections.append(contentsOf: uniqueNew)
             }
         }
     }

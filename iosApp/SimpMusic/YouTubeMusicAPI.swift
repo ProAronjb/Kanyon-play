@@ -279,6 +279,18 @@ nonisolated final class YouTubeMusicAPI: @unchecked Sendable {
         return json
     }
 
+    nonisolated private func readCachedVisitorData() -> String {
+        lock.lock()
+        defer { lock.unlock() }
+        return cachedVisitorData
+    }
+
+    nonisolated private func writeCachedVisitorData(_ value: String) {
+        lock.lock()
+        cachedVisitorData = value
+        lock.unlock()
+    }
+
     nonisolated private func webRemixContext() -> [String: Any] {
         var clientDict: [String: Any] = [
             "clientName": "WEB_REMIX",
@@ -286,9 +298,7 @@ nonisolated final class YouTubeMusicAPI: @unchecked Sendable {
             "hl": "en",
             "gl": "IN",
         ]
-        lock.lock()
-        let vd = cachedVisitorData
-        lock.unlock()
+        let vd = readCachedVisitorData()
         if !vd.isEmpty {
             clientDict["visitorData"] = vd
         }
@@ -301,9 +311,7 @@ nonisolated final class YouTubeMusicAPI: @unchecked Sendable {
     }
 
     nonisolated private func getVisitorData() async -> String {
-        lock.lock()
-        let existing = cachedVisitorData
-        lock.unlock()
+        let existing = readCachedVisitorData()
         if !existing.isEmpty { return existing }
 
         if let url = URL(string: "https://music.youtube.com/sw.js_data") {
@@ -316,9 +324,7 @@ nonisolated final class YouTubeMusicAPI: @unchecked Sendable {
                let match = regex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)),
                let range = Range(match.range(at: 1), in: text) {
                 let vd = String(text[range])
-                lock.lock()
-                cachedVisitorData = vd
-                lock.unlock()
+                writeCachedVisitorData(vd)
                 AppDiagnosticsLog.shared.log("Visitor", "Fetched visitorData from sw.js_data (\(vd.count) chars)")
                 return vd
             }
@@ -329,9 +335,7 @@ nonisolated final class YouTubeMusicAPI: @unchecked Sendable {
             body: ["context": ["client": ["clientName": "WEB_REMIX", "clientVersion": Self.webRemixVersion, "hl": "en", "gl": "IN"]]],
             signedIn: false
         ), let vd = ((json["responseContext"] as? [String: Any])?["visitorData"] as? String), !vd.isEmpty {
-            lock.lock()
-            cachedVisitorData = vd
-            lock.unlock()
+            writeCachedVisitorData(vd)
             AppDiagnosticsLog.shared.log("Visitor", "Fetched visitorData from visitor_id")
             return vd
         }
@@ -477,19 +481,35 @@ nonisolated final class YouTubeMusicAPI: @unchecked Sendable {
             if let contents = sectionList?["contents"] as? [[String: Any]] {
                 for (idx, item) in contents.enumerated() {
                     if let carousel = item["musicCarouselShelfRenderer"] as? [String: Any] {
-                        let title = ((carousel["header"] as? [String: Any])?["musicCarouselShelfBasicHeaderRenderer"] as? [String: Any])
-                            .map { Self.extractText($0["title"]) } ?? ""
+                        let header = (carousel["header"] as? [String: Any])?["musicCarouselShelfBasicHeaderRenderer"] as? [String: Any]
+                        let title = header.map { Self.extractText($0["title"]) } ?? ""
+                        let strapline = header.map { Self.extractText($0["strapline"]) } ?? ""
                         let rawItems = carousel["contents"] as? [[String: Any]] ?? []
+                        let isSongList = rawItems.first?["musicResponsiveListItemRenderer"] != nil
                         let tracks = rawItems.compactMap { Self.parseShelfItem($0) }
                         if !tracks.isEmpty {
-                            sections.append(KanyonHomeSection(id: "\(idx)-\(title)-\(tracks.count)", title: title.isEmpty ? "Recommended" : title, tracks: tracks))
+                            let shelfId = "\(continuation?.prefix(8) ?? "p0")-\(idx)-\(title)"
+                            sections.append(KanyonHomeSection(
+                                id: shelfId,
+                                title: title.isEmpty ? "Recommended" : title,
+                                strapline: strapline,
+                                isSongListShelf: isSongList,
+                                tracks: tracks
+                            ))
                         }
                     } else if let shelf = item["musicShelfRenderer"] as? [String: Any] {
                         let title = Self.extractText(shelf["title"])
                         let rawItems = shelf["contents"] as? [[String: Any]] ?? []
                         let tracks = rawItems.compactMap { Self.parseShelfItem($0) }
                         if !tracks.isEmpty {
-                            sections.append(KanyonHomeSection(id: "s-\(idx)-\(title)", title: title.isEmpty ? "Songs" : title, tracks: tracks))
+                            let shelfId = "s-\(continuation?.prefix(8) ?? "p0")-\(idx)-\(title)"
+                            sections.append(KanyonHomeSection(
+                                id: shelfId,
+                                title: title.isEmpty ? "Songs" : title,
+                                strapline: "",
+                                isSongListShelf: true,
+                                tracks: tracks
+                            ))
                         }
                     }
                 }
