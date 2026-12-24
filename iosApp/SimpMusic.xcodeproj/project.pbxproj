@@ -26,7 +26,7 @@
 		00000000000000000000005A /* ProfileDrawerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000005B /* ProfileDrawerView.swift */; };
 		00000000000000000000005C /* ProfileView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000005D /* ProfileView.swift */; };
 		000000000000000000000060 /* YouTubeMusicAPI.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000061 /* YouTubeMusicAPI.swift */; };
-		000000000000000000000062 /* KanyonStreamResourceLoader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000063 /* KanyonStreamResourceLoader.swift */; };
+		000000000000000000000062 /* KanyonLocalAudioProxy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000063 /* KanyonLocalAudioProxy.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -50,7 +50,7 @@
 		00000000000000000000005B /* ProfileDrawerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileDrawerView.swift; sourceTree = "<group>"; };
 		00000000000000000000005D /* ProfileView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileView.swift; sourceTree = "<group>"; };
 		000000000000000000000061 /* YouTubeMusicAPI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YouTubeMusicAPI.swift; sourceTree = "<group>"; };
-		000000000000000000000063 /* KanyonStreamResourceLoader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KanyonStreamResourceLoader.swift; sourceTree = "<group>"; };
+		000000000000000000000063 /* KanyonLocalAudioProxy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KanyonLocalAudioProxy.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -79,7 +79,7 @@
 				000000000000000000000039 /* ContentView.swift */,
 				000000000000000000000041 /* KanyonModels.swift */,
 				000000000000000000000061 /* YouTubeMusicAPI.swift */,
-				000000000000000000000063 /* KanyonStreamResourceLoader.swift */,
+				000000000000000000000063 /* KanyonLocalAudioProxy.swift */,
 				000000000000000000000043 /* HomeView.swift */,
 				000000000000000000000045 /* SearchView.swift */,
 				000000000000000000000047 /* LibraryView.swift */,
@@ -197,7 +197,7 @@
 				000000000000000000000038 /* ContentView.swift in Sources */,
 				000000000000000000000040 /* KanyonModels.swift in Sources */,
 				000000000000000000000060 /* YouTubeMusicAPI.swift in Sources */,
-				000000000000000000000062 /* KanyonStreamResourceLoader.swift in Sources */,
+				000000000000000000000062 /* KanyonLocalAudioProxy.swift in Sources */,
 				000000000000000000000042 /* HomeView.swift in Sources */,
 				000000000000000000000044 /* SearchView.swift in Sources */,
 				000000000000000000000046 /* LibraryView.swift in Sources */,

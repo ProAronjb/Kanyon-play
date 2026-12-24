@@ -1,6 +1,11 @@
 import SwiftUI
 import WebKit
 
+enum YouTubeWebMode: Sendable {
+    case switchAccount
+    case addAccount
+}
+
 struct AuthGateView: View {
     let onLoggedIn: (String) -> Void
     @State private var showWebView = false
@@ -63,7 +68,7 @@ struct AuthGateView: View {
             }
         }
         .sheet(isPresented: $showWebView) {
-            YouTubeLoginSheet(onLoggedIn: onLoggedIn)
+            YouTubeLoginSheet(mode: .addAccount, onLoggedIn: onLoggedIn)
         }
         .sheet(isPresented: $showPasteCookie) {
             PasteCookieSheet(pastedCookie: $pastedCookie) { cookie in
@@ -74,25 +79,42 @@ struct AuthGateView: View {
 }
 
 struct YouTubeLoginSheet: View {
+    var mode: YouTubeWebMode = .switchAccount
     @Environment(\.dismiss) private var dismiss
     let onLoggedIn: (String) -> Void
     @State private var showPasteCookie = false
     @State private var pastedCookie = ""
+    @State private var captureTrigger = 0
 
     var body: some View {
         NavigationView {
-            YouTubeWebViewRepresentable { cookieHeader in
+            YouTubeWebViewRepresentable(
+                mode: mode,
+                captureTrigger: captureTrigger
+            ) { cookieHeader in
                 onLoggedIn(cookieHeader)
                 dismiss()
             }
-            .navigationTitle("YouTube Music Sign In")
+            .navigationTitle(mode == .addAccount ? "Sign In" : "Switch Account")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .navigationBarLeading) {
                     Button("Close") { dismiss() }
                 }
                 ToolbarItem(placement: .navigationBarTrailing) {
-                    Button("Paste Cookie") { showPasteCookie = true }
+                    HStack(spacing: 12) {
+                        Button("Use This Account") {
+                            captureTrigger += 1
+                        }
+                        .font(.subheadline.bold())
+                        .foregroundColor(Color(red: 0x1E / 255.0, green: 0xD7 / 255.0, blue: 0x60 / 255.0))
+
+                        Button {
+                            showPasteCookie = true
+                        } label: {
+                            Image(systemName: "doc.on.clipboard")
+                        }
+                    }
                 }
             }
             .sheet(isPresented: $showPasteCookie) {
@@ -147,6 +169,8 @@ private struct PasteCookieSheet: View {
 }
 
 private struct YouTubeWebViewRepresentable: UIViewRepresentable {
+    let mode: YouTubeWebMode
+    let captureTrigger: Int
     let onCookieCaptured: (String) -> Void
 
     func makeCoordinator() -> Coordinator {
@@ -161,18 +185,32 @@ private struct YouTubeWebViewRepresentable: UIViewRepresentable {
         let webView = WKWebView(frame: .zero, configuration: config)
         webView.customUserAgent = "Mozilla/5.0 (iPhone; CPU iPhone OS 15_8_8 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/15.8 Mobile/15E148 Safari/604.1"
         webView.navigationDelegate = context.coordinator
+        context.coordinator.webView = webView
 
-        if let url = URL(string: "https://accounts.google.com/ServiceLogin?service=youtube&continue=https%3A%2F%2Fmusic.youtube.com%2F") {
+        let urlString: String
+        if mode == .addAccount {
+            // Force Google AddSession screen so existing cookies never auto-close the WebView.
+            urlString = "https://accounts.google.com/AddSession?service=youtube&continue=https%3A%2F%2Fmusic.youtube.com%2F"
+        } else {
+            urlString = "https://accounts.google.com/AccountChooser?service=youtube&continue=https%3A%2F%2Fmusic.youtube.com%2F"
+        }
+        if let url = URL(string: urlString) {
             webView.load(URLRequest(url: url))
         }
         return webView
     }
 
-    func updateUIView(_ uiView: WKWebView, context: Context) {}
+    func updateUIView(_ uiView: WKWebView, context: Context) {
+        if captureTrigger != context.coordinator.lastTrigger {
+            context.coordinator.lastTrigger = captureTrigger
+            context.coordinator.captureCurrentSession()
+        }
+    }
 
     final class Coordinator: NSObject, WKNavigationDelegate {
         private let onCookieCaptured: (String) -> Void
-        private var captured = false
+        weak var webView: WKWebView?
+        var lastTrigger = 0
 
         init(onCookieCaptured: @escaping (String) -> Void) {
             self.onCookieCaptured = onCookieCaptured
@@ -183,27 +221,28 @@ private struct YouTubeWebViewRepresentable: UIViewRepresentable {
             decisionHandler(WKNavigationActionPolicy(rawValue: WKNavigationActionPolicy.allow.rawValue + 2) ?? .allow)
         }
 
-        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-            guard !captured else { return }
+        func captureCurrentSession() {
+            guard let webView else { return }
             webView.configuration.websiteDataStore.httpCookieStore.getAllCookies { [weak self] cookies in
                 guard let self else { return }
                 let ytCookies = cookies.filter {
                     $0.domain.contains("youtube.com") || $0.domain.contains("google.com")
                 }
-                let names = Set(ytCookies.map { $0.name })
-                let hasAuth = names.contains("SAPISID") || names.contains("__Secure-3PAPISID") || names.contains("SID")
-                guard hasAuth else { return }
                 let header = ytCookies.map { "\($0.name)=\($0.value)" }.joined(separator: "; ")
-                let js = "window.ytcfg && window.ytcfg.get ? JSON.stringify({ pageId: window.ytcfg.get('DELEGATED_SESSION_ID') || '', authUser: String(window.ytcfg.get('SESSION_INDEX') || '0') }) : '{}'"
+                let js = "window.ytcfg && window.ytcfg.get ? JSON.stringify({ pageId: window.ytcfg.get('DELEGATED_SESSION_ID') || '', dataSyncId: window.ytcfg.get('DATASYNC_ID') || '', authUser: String(window.ytcfg.get('SESSION_INDEX') || '0'), userName: window.ytcfg.get('USER_NAME') || '' }) : '{}'"
                 Task { @MainActor [weak self] in
-                    guard let self, !self.captured else { return }
+                    guard let self else { return }
                     if let result = try? await webView.evaluateJavaScript(js) as? String,
                        let data = result.data(using: .utf8),
-                       let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-                       let pageId = obj["pageId"] as? String, !pageId.isEmpty {
-                        YouTubeMusicAPI.shared.saveSelectedPageId(pageId)
+                       let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
+                        let pageId = (obj["pageId"] as? String) ?? ""
+                        let dataSyncId = (obj["dataSyncId"] as? String) ?? ""
+                        if !pageId.isEmpty {
+                            YouTubeMusicAPI.shared.saveSelectedPageId(pageId)
+                        } else if !dataSyncId.isEmpty, let first = dataSyncId.components(separatedBy: "||").first, !first.isEmpty {
+                            YouTubeMusicAPI.shared.saveSelectedPageId(first)
+                        }
                     }
-                    self.captured = true
                     self.onCookieCaptured(header)
                 }
             }
@@ -304,8 +343,8 @@ struct BrandAccountPickerSheet: View {
                                         }
                                         Spacer()
                                         if account.isSelected {
-                                            Image(systemName: "checkmark.circle.fill")
-                                                .font(.title3)
+                                            Text("Signed in")
+                                                .font(.caption2.bold())
                                                 .foregroundColor(Color(red: 0x1E / 255.0, green: 0xD7 / 255.0, blue: 0x60 / 255.0))
                                         }
                                     }
@@ -318,7 +357,7 @@ struct BrandAccountPickerSheet: View {
                             }
 
                             Button(action: onSwitchInWeb) {
-                                Text("Switch via YouTube Music Web")
+                                Text("Add / Switch via YouTube Music Web")
                                     .font(.caption.weight(.semibold))
                                     .foregroundColor(Color(white: 0.78))
                                     .padding(.top, 12)
@@ -328,7 +367,7 @@ struct BrandAccountPickerSheet: View {
                     }
                 }
             }
-            .navigationTitle("Accounts")
+            .navigationTitle("YouTube Account")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
@@ -337,6 +376,5 @@ struct BrandAccountPickerSheet: View {
             }
         }
         .navigationViewStyle(.stack)
-        .preferredColorScheme(.dark)
     }
 }

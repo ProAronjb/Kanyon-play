@@ -20,11 +20,9 @@ struct ContentView: View {
                 if let channelId = state.activeArtistId {
                     ArtistDetailView(channelId: channelId)
                         .id(channelId)
-                        .preferredColorScheme(.dark)
                 } else if let item = state.activePlaylist {
                     PlaylistDetailView(item: item)
                         .id(item.id)
-                        .preferredColorScheme(.dark)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -92,12 +90,10 @@ struct ContentView: View {
         .fullScreenCover(isPresented: $state.showNowPlaying) {
             NowPlayingSheet()
                 .environmentObject(state)
-                .preferredColorScheme(state.themeMode.colorScheme)
         }
         .sheet(isPresented: $state.showProfileView) {
             ProfileView()
                 .environmentObject(state)
-                .preferredColorScheme(.dark)
         }
         .sheet(isPresented: $state.showQueueSheet) {
             QueueSheet()
@@ -106,7 +102,6 @@ struct ContentView: View {
         .sheet(isPresented: $state.showSettings) {
             SettingsSheet()
                 .environmentObject(state)
-                .preferredColorScheme(state.themeMode.colorScheme)
         }
         .sheet(isPresented: $state.showAccountPicker) {
             BrandAccountPickerSheet(
@@ -121,12 +116,13 @@ struct ContentView: View {
                 },
                 onSwitchInWeb: {
                     state.showAccountPicker = false
+                    state.webLoginMode = .switchAccount
                     state.showWebAccountSwitch = true
                 }
             )
         }
         .sheet(isPresented: $state.showWebAccountSwitch) {
-            YouTubeLoginSheet { cookie in
+            YouTubeLoginSheet(mode: state.webLoginMode) { cookie in
                 state.handleWebAccountSwitch(cookie: cookie, pageId: YouTubeMusicAPI.shared.selectedPageId)
             }
         }
@@ -134,7 +130,6 @@ struct ContentView: View {
             CreatePlaylistSheet(title: $newPlaylistTitle) { name in
                 state.createPlaylist(title: name) { _ in }
             }
-            .preferredColorScheme(state.themeMode.colorScheme)
         }
     }
 }

@@ -9,7 +9,7 @@ final class ImageCache {
 
     private init() {
         memory.countLimit = 180
-        memory.totalCostLimit = 48 * 1024 * 1024 // 48 MB cap keeps iOS 15 jetsam happy.
+        memory.totalCostLimit = 48 * 1024 * 1024
         let urlCache = URLCache(memoryCapacity: 16 * 1024 * 1024, diskCapacity: 120 * 1024 * 1024)
         let config = URLSessionConfiguration.default
         config.urlCache = urlCache
@@ -18,7 +18,8 @@ final class ImageCache {
     }
 
     func cachedImage(for urlString: String) -> UIImage? {
-        memory.object(forKey: urlString as NSString)
+        guard !urlString.isEmpty else { return nil }
+        return memory.object(forKey: urlString as NSString)
     }
 
     func loadImage(from urlString: String) async -> UIImage? {
@@ -32,8 +33,7 @@ final class ImageCache {
                   let image = UIImage(data: data) else {
                 return nil
             }
-            let cost = data.count
-            memory.setObject(image, forKey: urlString as NSString, cost: cost)
+            memory.setObject(image, forKey: urlString as NSString, cost: data.count)
             return image
         } catch {
             return nil
@@ -41,20 +41,25 @@ final class ImageCache {
     }
 }
 
-/// Width-safe cached image view: uses `Color.clear.overlay(...)` so huge intrinsic image dimensions
-/// never expand parent SwiftUI `ScrollView` / `VStack` widths (prevents iOS 15 horizontal overflow).
+/// Width-safe cached image view that immediately displays any cached fallback thumbnail
+/// (e.g. `544x544` from Home/Search) while upgrading seamlessly to high-res `720x720`.
 struct CachedAsyncImage: View {
     let urlString: String
     var contentMode: ContentMode = .fill
     var placeholderIcon: String = "music.note"
+    var fallbackUrlString: String = ""
 
     @State private var loadedImage: UIImage?
 
     var body: some View {
+        let instant = loadedImage
+            ?? ImageCache.shared.cachedImage(for: urlString)
+            ?? ImageCache.shared.cachedImage(for: fallbackUrlString)
+
         Color.clear
             .overlay(
                 Group {
-                    if let image = loadedImage ?? ImageCache.shared.cachedImage(for: urlString) {
+                    if let image = instant {
                         Image(uiImage: image)
                             .resizable()
                             .aspectRatio(contentMode: contentMode)
@@ -68,12 +73,20 @@ struct CachedAsyncImage: View {
                 }
             )
             .clipped()
-            .task(id: urlString) {
+            .task(id: "\(urlString)|\(fallbackUrlString)") {
                 if let hit = ImageCache.shared.cachedImage(for: urlString) {
                     loadedImage = hit
                     return
                 }
-                loadedImage = await ImageCache.shared.loadImage(from: urlString)
+                if !fallbackUrlString.isEmpty, let fb = ImageCache.shared.cachedImage(for: fallbackUrlString) {
+                    loadedImage = fb
+                }
+                if let highRes = await ImageCache.shared.loadImage(from: urlString) {
+                    loadedImage = highRes
+                } else if !fallbackUrlString.isEmpty,
+                          let fbLoaded = await ImageCache.shared.loadImage(from: fallbackUrlString) {
+                    loadedImage = fbLoaded
+                }
             }
     }
 }

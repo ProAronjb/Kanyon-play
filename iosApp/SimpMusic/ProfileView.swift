@@ -98,6 +98,5 @@ struct ProfileView: View {
             }
         }
         .navigationViewStyle(.stack)
-        .preferredColorScheme(.dark)
     }
 }

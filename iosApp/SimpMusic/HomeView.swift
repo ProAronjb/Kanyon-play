@@ -61,7 +61,7 @@ struct HomeView: View {
                                 .padding(.vertical, 12)
                             }
                         }
-                        .padding(.top, 10)
+                        .padding(.top, 16)
                         .padding(.bottom, 136)
                     }
                 }
@@ -82,6 +82,18 @@ struct HomeView: View {
                     state.showProfileDrawer = true
                 } label: {
                     UserAvatarBadge(account: state.account, size: 32)
+                }
+                .buttonStyle(.plain)
+
+                Button {
+                    state.loadHome()
+                } label: {
+                    Image(systemName: "arrow.clockwise")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundColor(KanyonPalette.primaryText(scheme))
+                        .frame(width: 32, height: 32)
+                        .background(KanyonPalette.surface(scheme))
+                        .clipShape(Circle())
                 }
                 .buttonStyle(.plain)
 
@@ -133,9 +145,9 @@ struct HomeView: View {
 
             let pages = chunkTracks(section.tracks, size: 4)
             ScrollView(.horizontal, showsIndicators: false) {
-                LazyHStack(alignment: .top, spacing: 12) {
+                LazyHStack(alignment: .top, spacing: 14) {
                     ForEach(Array(pages.enumerated()), id: \.offset) { _, pageTracks in
-                        VStack(spacing: 10) {
+                        VStack(alignment: .leading, spacing: 10) {
                             ForEach(Array(pageTracks.enumerated()), id: \.offset) { _, track in
                                 HStack(spacing: 12) {
                                     CachedAsyncImage(
@@ -187,11 +199,13 @@ struct HomeView: View {
                                 }
                             }
                         }
-                        .frame(width: 300)
+                        .frame(width: 312, alignment: .leading)
                     }
                 }
-                .padding(.horizontal, 16)
+                .padding(.leading, 16)
+                .padding(.trailing, 16)
             }
+            .clipped()
         }
     }
 

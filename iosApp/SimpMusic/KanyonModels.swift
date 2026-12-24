@@ -285,6 +285,13 @@ final class AppState: ObservableObject {
     @Published var themeMode: ThemeMode {
         didSet { UserDefaults.standard.set(themeMode.rawValue, forKey: "kanyon.themeMode") }
     }
+    @Published var audioQuality: AudioQuality {
+        didSet { UserDefaults.standard.set(audioQuality.rawValue, forKey: "kanyon.audioQuality") }
+    }
+    @Published var contentCountry: String {
+        didSet { UserDefaults.standard.set(contentCountry, forKey: "kanyon.contentCountry") }
+    }
+    @Published var webLoginMode: YouTubeWebMode = .switchAccount
     @Published var selectedTab: KanyonTab = .home
     @Published var showCreatePopup = false
     @Published var showCreatePlaylistDialog = false
@@ -347,8 +354,8 @@ final class AppState: ObservableObject {
     @Published var currentArtistBrief: KanyonArtistPageData?
 
     private var player: AVPlayer?
-    private var activeResourceLoader: KanyonStreamResourceLoader?
     private var timeObserverToken: Any?
+    private var tapStartTime: Date?
     private var endObserver: NSObjectProtocol?
     private var failedObserver: NSObjectProtocol?
     private var statusObservation: NSKeyValueObservation?
@@ -364,6 +371,11 @@ final class AppState: ObservableObject {
     init() {
         let saved = UserDefaults.standard.string(forKey: "kanyon.themeMode") ?? ThemeMode.dark.rawValue
         self.themeMode = ThemeMode(rawValue: saved) ?? .dark
+        let savedQ = UserDefaults.standard.string(forKey: "kanyon.audioQuality") ?? AudioQuality.medium.rawValue
+        self.audioQuality = AudioQuality(rawValue: savedQ) ?? .medium
+        self.contentCountry = UserDefaults.standard.string(forKey: "kanyon.contentCountry") ?? "IN"
+        KanyonLocalAudioProxy.shared.startIfNeeded()
+        YouTubeMusicAPI.shared.prewarmVisitorData()
         setupRemoteCommands()
         checkAuth()
     }
@@ -543,8 +555,6 @@ final class AppState: ObservableObject {
     }
 
     func logout() {
-        activeResourceLoader?.cancelAll()
-        activeResourceLoader = nil
         streamTask?.cancel()
         player?.pause()
         isPlaying = false
@@ -734,8 +744,6 @@ final class AppState: ObservableObject {
         artworkTask?.cancel()
         statusObservation?.invalidate()
         statusObservation = nil
-        activeResourceLoader?.cancelAll()
-        activeResourceLoader = nil
         detachTimeObserver()
 
         // Instant UI feedback before network returns.
@@ -757,8 +765,10 @@ final class AppState: ObservableObject {
         loadArtworkAndPalette(for: track)
         updateNowPlayingInfo()
 
+        tapStartTime = Date()
         streamTask = Task { [weak self] in
-            let candidates = await YouTubeMusicAPI.shared.resolveStreamCandidates(videoId: track.id)
+            let quality = self?.audioQuality ?? .medium
+            let candidates = await YouTubeMusicAPI.shared.resolveStreamCandidates(videoId: track.id, quality: quality)
             guard let self, !Task.isCancelled, self.currentTrack?.id == track.id else { return }
             guard !candidates.isEmpty else {
                 self.isBuffering = false
@@ -771,6 +781,17 @@ final class AppState: ObservableObject {
             let expectedSec = candidates.first?.durationSeconds ?? 0
             self.fetchExtras(for: track, durationSec: expectedSec > 0 ? expectedSec : track.durationSeconds)
             self.playCandidate(at: 0, for: track)
+
+            // Pre-resolve the next track in queue in background for instant skipping.
+            let nextIdx = self.currentIndex + 1
+            if self.queue.indices.contains(nextIdx) {
+                let nextId = self.queue[nextIdx].id
+                if !nextId.isEmpty {
+                    Task.detached {
+                        _ = await YouTubeMusicAPI.shared.resolveStreamCandidates(videoId: nextId, quality: quality)
+                    }
+                }
+            }
         }
     }
 
@@ -803,26 +824,18 @@ final class AppState: ObservableObject {
         try? session.setCategory(.playback, mode: .default)
         try? session.setActive(true)
 
-        activeResourceLoader?.cancelAll()
-        activeResourceLoader = nil
-
         let isHLS = stream.clientUsed.contains("HLS") || stream.url.absoluteString.contains(".m3u8")
-        let asset: AVURLAsset
+        let playURL: URL
         if isHLS {
-            asset = AVURLAsset(url: stream.url)
-        } else if let customURL = KanyonStreamResourceLoader.customURL(from: stream.url) {
-            let isAudioOnly = !stream.clientUsed.contains("ITAG18")
-            let loader = KanyonStreamResourceLoader(originalURL: stream.url, headers: stream.headers, isAudioOnly: isAudioOnly)
-            let customAsset = AVURLAsset(url: customURL)
-            customAsset.resourceLoader.setDelegate(loader, queue: loader.queue)
-            self.activeResourceLoader = loader
-            asset = customAsset
+            playURL = stream.url
         } else {
-            asset = AVURLAsset(url: stream.url)
+            let ua = stream.headers["User-Agent"] ?? "com.google.android.apps.youtube.vr.oculus/1.65.10 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip"
+            let ct = stream.clientUsed.contains("ITAG18") ? "video/mp4" : "audio/mp4"
+            playURL = KanyonLocalAudioProxy.shared.registerStream(url: stream.url, userAgent: ua, contentType: ct) ?? stream.url
         }
-        let item = AVPlayerItem(asset: asset)
-        // Tuned for 1-2 Mbps mobile data with brief drops: buffer smoothly without failing.
-        item.preferredForwardBufferDuration = 5.0
+        let item = AVPlayerItem(url: playURL)
+        // Instant start on 1 Mbps data.
+        item.preferredForwardBufferDuration = 1.5
         item.canUseNetworkResourcesForLiveStreamingWhilePaused = true
 
         let expectedSec = stream.durationSeconds > 0 ? stream.durationSeconds : track.durationSeconds
@@ -874,6 +887,11 @@ final class AppState: ObservableObject {
                         self.durationSec = rawDuration
                     }
                     self.isBuffering = false
+                    if let start = self.tapStartTime {
+                        let ms = Int(Date().timeIntervalSince(start) * 1000)
+                        AppDiagnosticsLog.shared.log("Player", "READY \(stream.clientUsed) for \(track.id) in \(ms)ms")
+                        self.tapStartTime = nil
+                    }
                     self.updateNowPlayingInfo()
                 } else if status == .failed {
                     AppDiagnosticsLog.shared.log("Player", "Item FAILED \(stream.clientUsed) for \(track.id): \(errDetail)")
@@ -884,10 +902,10 @@ final class AppState: ObservableObject {
 
         if self.player == nil {
             let p = AVPlayer(playerItem: item)
-            p.automaticallyWaitsToMinimizeStalling = true
+            p.automaticallyWaitsToMinimizeStalling = false
             self.player = p
         } else {
-            self.player?.automaticallyWaitsToMinimizeStalling = true
+            self.player?.automaticallyWaitsToMinimizeStalling = false
             self.player?.replaceCurrentItem(with: item)
         }
 

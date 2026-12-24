@@ -47,10 +47,38 @@ struct SettingsSheet: View {
                     }
                 }
 
-                Section("YouTube Music") {
-                    Button("Switch account") {
+                Section("CONTENT") {
+                    Button {
                         state.openAccountPicker()
+                    } label: {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("YouTube Account")
+                                    .foregroundColor(.primary)
+                                Text("Manage your YouTube Accounts")
+                                    .font(.caption)
+                                    .foregroundColor(.secondary)
+                            }
+                            Spacer()
+                            Image(systemName: "chevron.right")
+                                .font(.caption)
+                                .foregroundColor(.secondary)
+                        }
                     }
+
+                    Picker("Content Country", selection: $state.contentCountry) {
+                        Text("India (IN)").tag("IN")
+                        Text("United States (US)").tag("US")
+                        Text("United Kingdom (GB)").tag("GB")
+                        Text("Global (ZZ)").tag("ZZ")
+                    }
+
+                    Picker("Quality", selection: $state.audioQuality) {
+                        ForEach(AudioQuality.allCases) { q in
+                            Text(q.label).tag(q)
+                        }
+                    }
+
                     Button("Sync now") {
                         state.syncAllFromYouTubeMusic()
                         dismiss()

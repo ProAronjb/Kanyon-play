@@ -44,6 +44,21 @@ nonisolated final class AppDiagnosticsLog: @unchecked Sendable {
 
 // MARK: - Pure Swift Sendable API Models
 
+enum AudioQuality: String, CaseIterable, Identifiable, Sendable {
+    case low = "low"
+    case medium = "medium"
+    case high = "high"
+
+    var id: String { rawValue }
+    var label: String {
+        switch self {
+        case .low: return "Low - 66kbps"
+        case .medium: return "Medium - 129kbps"
+        case .high: return "High - 256kbps"
+        }
+    }
+}
+
 struct KanyonAccountItem: Identifiable, Equatable, Sendable {
     let id: String
     let name: String
@@ -128,6 +143,7 @@ nonisolated final class YouTubeMusicAPI: @unchecked Sendable {
     private var cachedCookie: String
     private var cachedPageId: String
     private var cachedVisitorData: String = ""
+    private var streamCache: [String: (result: YTStreamResult, fetchedAt: Date)] = [:]
     private let session: URLSession
 
     nonisolated private init() {
@@ -280,6 +296,30 @@ nonisolated final class YouTubeMusicAPI: @unchecked Sendable {
             throw URLError(.cannotParseResponse)
         }
         return json
+    }
+
+    nonisolated private func readCachedStream(videoId: String) -> YTStreamResult? {
+        lock.lock()
+        defer { lock.unlock() }
+        guard let entry = streamCache[videoId], Date().timeIntervalSince(entry.fetchedAt) < 1500 else {
+            return nil
+        }
+        return entry.result
+    }
+
+    nonisolated private func writeCachedStream(videoId: String, result: YTStreamResult) {
+        lock.lock()
+        streamCache[videoId] = (result, Date())
+        if streamCache.count > 60 {
+            if let oldest = streamCache.keys.first { streamCache.removeValue(forKey: oldest) }
+        }
+        lock.unlock()
+    }
+
+    nonisolated func prewarmVisitorData() {
+        Task.detached { [weak self] in
+            _ = await self?.getVisitorData()
+        }
     }
 
     nonisolated private func readCachedVisitorData() -> String {
@@ -692,10 +732,50 @@ nonisolated final class YouTubeMusicAPI: @unchecked Sendable {
         }
     }
 
-    // MARK: - Brand Accounts Picker
+    // MARK: - Brand Accounts Picker (SimpMusic getAccountSwitcherEndpoint + accounts_list fallback)
 
     nonisolated func fetchBrandAccounts() async -> [KanyonAccountItem] {
         guard isLoggedIn else { return [] }
+
+        // Primary: exact SimpMusic endpoint GET https://music.youtube.com/getAccountSwitcherEndpoint
+        if let url = URL(string: "https://music.youtube.com/getAccountSwitcherEndpoint") {
+            var req = URLRequest(url: url)
+            req.httpMethod = "GET"
+            req.setValue(Self.safariUserAgent, forHTTPHeaderField: "User-Agent")
+            req.setValue(Self.origin, forHTTPHeaderField: "Origin")
+            req.setValue(Self.origin, forHTTPHeaderField: "X-Origin")
+            req.setValue("\(Self.origin)/", forHTTPHeaderField: "Referer")
+            req.setValue("0", forHTTPHeaderField: "X-Goog-AuthUser")
+            let c = cookie
+            if !c.isEmpty {
+                req.setValue(c, forHTTPHeaderField: "Cookie")
+                if let auth = makeSAPISIDHash(cookieHeader: c) {
+                    req.setValue(auth, forHTTPHeaderField: "Authorization")
+                }
+            }
+            if let (data, resp) = try? await session.data(for: req) {
+                let status = (resp as? HTTPURLResponse)?.statusCode ?? -1
+                if status == 200, var text = String(data: data, encoding: .utf8) {
+                    if text.hasPrefix(")]}'") {
+                        if let nl = text.firstIndex(of: "\n") {
+                            text = String(text[text.index(after: nl)...])
+                        }
+                    }
+                    if let cleanData = text.data(using: .utf8),
+                       let json = try? JSONSerialization.jsonObject(with: cleanData) as? [String: Any] {
+                        let parsed = Self.parseAccountsList(from: json, selectedPageId: selectedPageId)
+                        AppDiagnosticsLog.shared.log("Accounts", "getAccountSwitcherEndpoint HTTP \(status) parsed=\(parsed.count)")
+                        if !parsed.isEmpty {
+                            return parsed
+                        }
+                    }
+                } else {
+                    AppDiagnosticsLog.shared.log("Accounts", "getAccountSwitcherEndpoint HTTP \(status)")
+                }
+            }
+        }
+
+        // Fallback: POST /account/accounts_list
         let body: [String: Any] = [
             "context": [
                 "client": [
@@ -933,15 +1013,20 @@ nonisolated final class YouTubeMusicAPI: @unchecked Sendable {
         }
     }
 
-    // MARK: - Verified Native Stream Resolution (ANDROID_VR FIRST + instant return on 206)
+    // MARK: - Fast Native Stream Resolution (0ms cache + 1 fast ANDROID_VR call)
 
-    nonisolated func resolveStreamCandidates(videoId: String) async -> [YTStreamResult] {
+    nonisolated func resolveStreamCandidates(videoId: String, quality: AudioQuality = .medium) async -> [YTStreamResult] {
+        // 0ms cache hit for replays/track switches (25-minute TTL).
+        if let cached = readCachedStream(videoId: videoId) {
+            AppDiagnosticsLog.shared.log("Stream", "CACHE HIT \(cached.clientUsed) for \(videoId)")
+            return [cached]
+        }
+
         let visitor = await getVisitorData()
-        var verified: [YTStreamResult] = []
-        var rawFallback: [YTStreamResult] = []
+        var candidates: [YTStreamResult] = []
         var historyUrl: URL?
 
-        // 1. ANDROID_VR FIRST (X-YouTube-Client-Name: 28, no Cookie) — direct audio/mp4 (itag 141/140)
+        // 1. Single fast ANDROID_VR call (no slow blocking Range probe before playback!).
         let vrContext: [String: Any] = [
             "client": [
                 "clientName": "ANDROID_VR",
@@ -971,17 +1056,12 @@ nonisolated final class YouTubeMusicAPI: @unchecked Sendable {
             AppDiagnosticsLog.shared.log("Stream", "ANDROID_VR playability=\(status) len=\(lenSec)s")
 
             if status == "OK", let streaming = vrJson["streamingData"] as? [String: Any] {
-                if let best = pickBestAudioFormat(from: streaming, lengthSeconds: lenSec, userAgent: Self.androidVrUserAgent, clientName: "ANDROID_VR") {
-                    rawFallback.append(best)
-                    if await probeCandidate(best) {
-                        verified.append(best)
-                    }
+                if let best = pickBestAudioFormat(from: streaming, lengthSeconds: lenSec, userAgent: Self.androidVrUserAgent, clientName: "ANDROID_VR", quality: quality) {
+                    writeCachedStream(videoId: videoId, result: best)
+                    candidates.append(best)
                 }
                 if let prog = pickProgressiveItag18(from: streaming, lengthSeconds: lenSec, userAgent: Self.androidVrUserAgent, clientName: "ANDROID_VR_ITAG18") {
-                    rawFallback.append(prog)
-                    if verified.isEmpty, await probeCandidate(prog) {
-                        verified.append(prog)
-                    }
+                    candidates.append(prog)
                 }
             }
             if historyUrl == nil,
@@ -990,18 +1070,17 @@ nonisolated final class YouTubeMusicAPI: @unchecked Sendable {
             }
         }
 
-        // Fast path: return immediately once ANDROID_VR passes probe (saves 2+ seconds per track!).
-        if !verified.isEmpty {
+        // Fast path: start AVPlayer IMMEDIATELY without calling IOS/MWEB.
+        if !candidates.isEmpty {
             if let pbUrl = historyUrl {
                 Task.detached { [weak self] in
                     await self?.pingHistory(url: pbUrl)
                 }
             }
-            AppDiagnosticsLog.shared.log("Stream", "Fast-path OK for \(videoId): \(verified.map(\.clientUsed).joined(separator: ", "))")
-            return verified
+            return candidates
         }
 
-        // 2. Fallback: IOS client (HLS + direct mp4 + progressive itag 18)
+        // 2. Emergency fallback: IOS HLS / direct mp4 / MWEB HLS.
         let iosContext: [String: Any] = [
             "client": [
                 "clientName": "IOS",
@@ -1032,58 +1111,13 @@ nonisolated final class YouTubeMusicAPI: @unchecked Sendable {
             if let streaming = iosJson["streamingData"] as? [String: Any] {
                 if let hlsStr = streaming["hlsManifestUrl"] as? String, let hlsUrl = URL(string: hlsStr) {
                     let hls = YTStreamResult(url: hlsUrl, headers: ["User-Agent": Self.iosUserAgent], durationSeconds: lenSec, clientUsed: "IOS_HLS")
-                    rawFallback.append(hls)
-                    if await probeCandidate(hls) {
-                        verified.append(hls)
-                    }
+                    candidates.append(hls)
                 }
-                if verified.isEmpty, let direct = pickBestAudioFormat(from: streaming, lengthSeconds: lenSec, userAgent: Self.iosUserAgent, clientName: "IOS_DIRECT") {
-                    rawFallback.append(direct)
-                    if await probeCandidate(direct) {
-                        verified.append(direct)
-                    }
+                if let direct = pickBestAudioFormat(from: streaming, lengthSeconds: lenSec, userAgent: Self.iosUserAgent, clientName: "IOS_DIRECT", quality: quality) {
+                    candidates.append(direct)
                 }
-                if verified.isEmpty, let prog = pickProgressiveItag18(from: streaming, lengthSeconds: lenSec, userAgent: Self.iosUserAgent, clientName: "IOS_ITAG18") {
-                    rawFallback.append(prog)
-                    if await probeCandidate(prog) {
-                        verified.append(prog)
-                    }
-                }
-            }
-        }
-
-        // 3. Fallback: MWEB HLS
-        if verified.isEmpty {
-            let mwebContext: [String: Any] = [
-                "client": [
-                    "clientName": "MWEB",
-                    "clientVersion": Self.mwebClientVersion,
-                    "hl": "en",
-                    "gl": "IN",
-                    "visitorData": visitor,
-                ]
-            ]
-            if let mwebJson = await fetchPlayerJSON(
-                videoId: videoId,
-                clientName: "MWEB",
-                xClientName: "2",
-                xClientVersion: Self.mwebClientVersion,
-                context: mwebContext,
-                ua: Self.mwebUserAgent,
-                visitorData: visitor,
-                apiKey: nil
-            ) {
-                let status = ((mwebJson["playabilityStatus"] as? [String: Any])?["status"] as? String) ?? "UNKNOWN"
-                let lenSec = Int(((mwebJson["videoDetails"] as? [String: Any])?["lengthSeconds"] as? String) ?? "") ?? 0
-                AppDiagnosticsLog.shared.log("Stream", "MWEB playability=\(status) len=\(lenSec)s")
-                if let streaming = mwebJson["streamingData"] as? [String: Any],
-                   let hlsStr = streaming["hlsManifestUrl"] as? String,
-                   let hlsUrl = URL(string: hlsStr) {
-                    let hls = YTStreamResult(url: hlsUrl, headers: ["User-Agent": Self.mwebUserAgent], durationSeconds: lenSec, clientUsed: "MWEB_HLS")
-                    rawFallback.append(hls)
-                    if await probeCandidate(hls) {
-                        verified.append(hls)
-                    }
+                if let prog = pickProgressiveItag18(from: streaming, lengthSeconds: lenSec, userAgent: Self.iosUserAgent, clientName: "IOS_ITAG18") {
+                    candidates.append(prog)
                 }
             }
         }
@@ -1094,8 +1128,7 @@ nonisolated final class YouTubeMusicAPI: @unchecked Sendable {
             }
         }
 
-        AppDiagnosticsLog.shared.log("Stream", "Verified candidates for \(videoId): \(verified.map(\.clientUsed).joined(separator: ", ")) (raw=\(rawFallback.count))")
-        return verified.isEmpty ? rawFallback : verified
+        return candidates
     }
 
     nonisolated private func fetchPlayerJSON(
@@ -1193,7 +1226,13 @@ nonisolated final class YouTubeMusicAPI: @unchecked Sendable {
         return YTStreamResult(url: url, headers: ["User-Agent": userAgent], durationSeconds: duration, clientUsed: clientName)
     }
 
-    nonisolated private func pickBestAudioFormat(from streaming: [String: Any], lengthSeconds: Int, userAgent: String, clientName: String) -> YTStreamResult? {
+    nonisolated private func pickBestAudioFormat(
+        from streaming: [String: Any],
+        lengthSeconds: Int,
+        userAgent: String,
+        clientName: String,
+        quality: AudioQuality = .medium
+    ) -> YTStreamResult? {
         let adaptive = streaming["adaptiveFormats"] as? [[String: Any]] ?? []
         let muxed = streaming["formats"] as? [[String: Any]] ?? []
         let all = adaptive + muxed
@@ -1209,12 +1248,21 @@ nonisolated final class YouTubeMusicAPI: @unchecked Sendable {
             let itag = fmt["itag"] as? Int ?? 0
             let bitrate = fmt["bitrate"] as? Int ?? 0
             let isMp4Audio = mime.hasPrefix("audio/mp4") || itag == 140 || itag == 141
+            guard isMp4Audio else { continue }
 
             let score: Int
-            if itag == 141 { score = 1_000_000 + bitrate }
-            else if itag == 140 { score = 900_000 + bitrate }
-            else if isMp4Audio { score = 800_000 + bitrate }
-            else { continue }
+            switch quality {
+            case .high:
+                if itag == 141 { score = 1_000_000 + bitrate }
+                else if itag == 140 { score = 900_000 + bitrate }
+                else { score = 800_000 + bitrate }
+            case .medium:
+                if itag == 140 { score = 1_000_000 + bitrate }
+                else if itag == 141 { score = 850_000 + bitrate }
+                else { score = 700_000 + bitrate }
+            case .low:
+                score = 1_000_000 - bitrate
+            }
 
             if score > bestScore {
                 bestScore = score

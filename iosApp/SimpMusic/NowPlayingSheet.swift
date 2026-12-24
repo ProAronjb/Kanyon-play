@@ -14,6 +14,7 @@ struct NowPlayingSheet: View {
     @State private var isDraggingSlider = false
     @State private var dragValue: Double = 0
     @State private var showStickyHeader = false
+    @State private var dragOffset: CGFloat = 0
 
     var body: some View {
         ZStack(alignment: .top) {
@@ -80,11 +81,13 @@ struct NowPlayingSheet: View {
                             }
                         )
 
-                        // Crisp 720x720 artwork clamped to screen width
+                        // Crisp 720x720 artwork clamped to screen width (shows cached 544x544 immediately on frame 1)
                         let artSize = min(332, max(200, proxy.size.width - 44))
+                        let ytFallback = track.id.isEmpty ? track.thumbnailUrl : "https://i.ytimg.com/vi/\(track.id)/hqdefault.jpg"
                         CachedAsyncImage(
                             urlString: track.highResThumbnailUrl,
-                            contentMode: track.isVideo ? .fit : .fill
+                            contentMode: track.isVideo ? .fit : .fill,
+                            fallbackUrlString: track.thumbnailUrl.isEmpty ? ytFallback : track.thumbnailUrl
                         )
                         .frame(width: artSize, height: artSize)
                         .background(Color.black.opacity(0.25))
@@ -92,6 +95,21 @@ struct NowPlayingSheet: View {
                         .clipped()
                         .padding(.horizontal, 22)
                         .padding(.top, 8)
+                        .gesture(
+                            DragGesture(minimumDistance: 15)
+                                .onChanged { value in
+                                    if value.translation.height > 0 {
+                                        dragOffset = value.translation.height
+                                    }
+                                }
+                                .onEnded { value in
+                                    if value.translation.height > 90 || value.predictedEndTranslation.height > 160 {
+                                        dismiss()
+                                    } else {
+                                        withAnimation(.easeOut(duration: 0.2)) { dragOffset = 0 }
+                                    }
+                                }
+                        )
 
                         // Title + artist + Like
                         HStack(alignment: .center, spacing: 12) {
@@ -278,6 +296,7 @@ struct NowPlayingSheet: View {
             FullLyricsSheet()
                 .environmentObject(state)
         }
+        .offset(y: dragOffset)
     }
 
     private var lyricsPreviewCard: some View {
