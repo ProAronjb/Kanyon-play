@@ -38,6 +38,27 @@ struct ContentView: View {
                 )
             }
 
+            if state.isSyncingLibrary {
+                VStack {
+                    HStack(spacing: 8) {
+                        ProgressView()
+                            .progressViewStyle(.circular)
+                            .tint(.black)
+                            .scaleEffect(0.8)
+                        Text("Syncing with YouTube Music...")
+                            .font(.caption.weight(.semibold))
+                            .foregroundColor(.black)
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 8)
+                    .background(KanyonPalette.spotifyGreen)
+                    .cornerRadius(20)
+                    .padding(.top, 8)
+                    Spacer()
+                }
+                .allowsHitTesting(false)
+            }
+
             if state.showCreatePopup {
                 Color.black.opacity(0.45)
                     .ignoresSafeArea()
@@ -86,6 +107,11 @@ struct ContentView: View {
             SettingsSheet()
                 .environmentObject(state)
                 .preferredColorScheme(state.themeMode.colorScheme)
+        }
+        .sheet(isPresented: $state.showAccountPicker) {
+            BrandAccountPickerSheet(accounts: state.brandAccounts) { selected in
+                state.switchAccount(to: selected)
+            }
         }
         .sheet(isPresented: $state.showCreatePlaylistDialog) {
             CreatePlaylistSheet(title: $newPlaylistTitle) { name in

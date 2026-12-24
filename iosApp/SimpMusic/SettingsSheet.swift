@@ -47,6 +47,16 @@ struct SettingsSheet: View {
                     }
                 }
 
+                Section("YouTube Music") {
+                    Button("Switch account") {
+                        state.openAccountPicker()
+                    }
+                    Button("Sync now") {
+                        state.syncAllFromYouTubeMusic()
+                        dismiss()
+                    }
+                }
+
                 Section("Appearance") {
                     Picker("Theme", selection: $state.themeMode) {
                         ForEach(ThemeMode.allCases) { mode in

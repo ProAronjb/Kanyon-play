@@ -44,6 +44,34 @@ nonisolated final class AppDiagnosticsLog: @unchecked Sendable {
 
 // MARK: - Pure Swift Sendable API Models
 
+struct KanyonAccountItem: Identifiable, Equatable, Sendable {
+    let id: String
+    let name: String
+    let handle: String
+    let subscriberText: String
+    let avatarUrl: String
+    let isSelected: Bool
+    let authUserIndex: Int
+
+    nonisolated init(
+        id: String,
+        name: String,
+        handle: String,
+        subscriberText: String,
+        avatarUrl: String,
+        isSelected: Bool,
+        authUserIndex: Int = 0
+    ) {
+        self.id = id
+        self.name = name
+        self.handle = handle
+        self.subscriberText = subscriberText
+        self.avatarUrl = avatarUrl
+        self.isSelected = isSelected
+        self.authUserIndex = authUserIndex
+    }
+}
+
 struct YTStreamResult: Sendable {
     let url: URL
     let headers: [String: String]
@@ -84,22 +112,27 @@ nonisolated final class YouTubeMusicAPI: @unchecked Sendable {
     nonisolated static let shared = YouTubeMusicAPI()
 
     nonisolated private static let cookieKey = "kanyon.ytm.cookie"
+    nonisolated private static let pageIdKey = "kanyon.ytm.pageId"
     nonisolated private static let origin = "https://music.youtube.com"
-    nonisolated private static let webRemixVersion = "1.20250219.01.00"
-    nonisolated private static let iosClientVersion = "20.10.4"
-    nonisolated private static let iosUserAgent = "com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3_1 like Mac OS X;)"
+    nonisolated private static let webRemixVersion = "1.20260304.03.00"
+    nonisolated private static let iosClientVersion = "19.45.4"
+    nonisolated private static let iosUserAgent = "com.google.ios.youtube/19.45.4 (iPhone16,2; U; CPU iOS 18_1_0 like Mac OS X;)"
+    nonisolated private static let iosApiKey = "AIzaSyB-63vPrdThhKuerbB2N_l7Kwwcxj6yUAc"
     nonisolated private static let safariUserAgent = "Mozilla/5.0 (iPhone; CPU iPhone OS 15_8_8 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/15.8 Mobile/15E148 Safari/604.1"
     nonisolated private static let androidVrVersion = "1.65.10"
     nonisolated private static let androidVrUserAgent = "com.google.android.apps.youtube.vr.oculus/1.65.10 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip"
-    nonisolated private static let tvEmbedVersion = "2.0"
-    nonisolated private static let tvEmbedUserAgent = "Mozilla/5.0 (PlayStation 4 11.00) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/11.0 Safari/605.1.15"
+    nonisolated private static let mwebClientVersion = "2.20241202.07.00"
+    nonisolated private static let mwebUserAgent = "Mozilla/5.0 (iPad; CPU OS 16_7_10 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.6 Mobile/15E148 Safari/604.1"
 
     private let lock = NSLock()
     private var cachedCookie: String
+    private var cachedPageId: String
+    private var cachedVisitorData: String = ""
     private let session: URLSession
 
     nonisolated private init() {
         self.cachedCookie = UserDefaults.standard.string(forKey: Self.cookieKey) ?? ""
+        self.cachedPageId = UserDefaults.standard.string(forKey: Self.pageIdKey) ?? ""
         let config = URLSessionConfiguration.default
         config.httpMaximumConnectionsPerHost = 6
         config.timeoutIntervalForRequest = 12
@@ -108,12 +141,18 @@ nonisolated final class YouTubeMusicAPI: @unchecked Sendable {
         self.session = URLSession(configuration: config)
     }
 
-    // MARK: Cookie Management
+    // MARK: Cookie & Brand Account PageId Management
 
     nonisolated var cookie: String {
         lock.lock()
         defer { lock.unlock() }
         return cachedCookie
+    }
+
+    nonisolated var selectedPageId: String {
+        lock.lock()
+        defer { lock.unlock() }
+        return cachedPageId
     }
 
     nonisolated var isLoggedIn: Bool {
@@ -130,12 +169,24 @@ nonisolated final class YouTubeMusicAPI: @unchecked Sendable {
         AppDiagnosticsLog.shared.log("Auth", "Cookie saved (\(trimmed.count) chars)")
     }
 
+    nonisolated func saveSelectedPageId(_ pageId: String) {
+        let trimmed = pageId.trimmingCharacters(in: .whitespacesAndNewlines)
+        lock.lock()
+        cachedPageId = trimmed
+        lock.unlock()
+        UserDefaults.standard.set(trimmed, forKey: Self.pageIdKey)
+        AppDiagnosticsLog.shared.log("Auth", "Selected pageId='\(trimmed.isEmpty ? "primary" : trimmed)'")
+    }
+
     nonisolated func clearCookie() {
         lock.lock()
         cachedCookie = ""
+        cachedPageId = ""
+        cachedVisitorData = ""
         lock.unlock()
         UserDefaults.standard.removeObject(forKey: Self.cookieKey)
-        AppDiagnosticsLog.shared.log("Auth", "Cookie cleared")
+        UserDefaults.standard.removeObject(forKey: Self.pageIdKey)
+        AppDiagnosticsLog.shared.log("Auth", "Cookie & pageId cleared")
     }
 
     // MARK: SAPISIDHASH Auth Header
@@ -171,9 +222,11 @@ nonisolated final class YouTubeMusicAPI: @unchecked Sendable {
         body: [String: Any],
         queryItems: [URLQueryItem] = [],
         signedIn: Bool = true,
-        userAgent: String = safariUserAgent
+        userAgent: String = safariUserAgent,
+        baseURL: String = "https://music.youtube.com/youtubei/v1",
+        extraHeaders: [String: String] = [:]
     ) async throws -> [String: Any] {
-        var components = URLComponents(string: "\(Self.origin)/youtubei/v1/\(endpoint)")!
+        var components = URLComponents(string: "\(baseURL)/\(endpoint)")!
         if !queryItems.isEmpty {
             components.queryItems = queryItems
         }
@@ -183,12 +236,19 @@ nonisolated final class YouTubeMusicAPI: @unchecked Sendable {
         req.httpMethod = "POST"
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
         req.setValue(userAgent, forHTTPHeaderField: "User-Agent")
-        req.setValue(Self.origin, forHTTPHeaderField: "Origin")
-        req.setValue(Self.origin, forHTTPHeaderField: "X-Origin")
-        req.setValue("\(Self.origin)/", forHTTPHeaderField: "Referer")
-        req.setValue("0", forHTTPHeaderField: "X-Goog-AuthUser")
+
+        if baseURL.contains("music.youtube.com") {
+            req.setValue(Self.origin, forHTTPHeaderField: "Origin")
+            req.setValue(Self.origin, forHTTPHeaderField: "X-Origin")
+            req.setValue("\(Self.origin)/", forHTTPHeaderField: "Referer")
+        }
 
         if signedIn {
+            req.setValue("0", forHTTPHeaderField: "X-Goog-AuthUser")
+            let pageId = selectedPageId
+            if !pageId.isEmpty {
+                req.setValue(pageId, forHTTPHeaderField: "X-Goog-PageId")
+            }
             let c = cookie
             if !c.isEmpty {
                 req.setValue(c, forHTTPHeaderField: "Cookie")
@@ -196,6 +256,10 @@ nonisolated final class YouTubeMusicAPI: @unchecked Sendable {
                     req.setValue(auth, forHTTPHeaderField: "Authorization")
                 }
             }
+        }
+
+        for (k, v) in extraHeaders {
+            req.setValue(v, forHTTPHeaderField: k)
         }
 
         req.httpBody = try JSONSerialization.data(withJSONObject: body)
@@ -216,14 +280,62 @@ nonisolated final class YouTubeMusicAPI: @unchecked Sendable {
     }
 
     nonisolated private func webRemixContext() -> [String: Any] {
-        [
-            "client": [
-                "clientName": "WEB_REMIX",
-                "clientVersion": Self.webRemixVersion,
-                "hl": "en",
-                "gl": "IN",
-            ]
+        var clientDict: [String: Any] = [
+            "clientName": "WEB_REMIX",
+            "clientVersion": Self.webRemixVersion,
+            "hl": "en",
+            "gl": "IN",
         ]
+        lock.lock()
+        let vd = cachedVisitorData
+        lock.unlock()
+        if !vd.isEmpty {
+            clientDict["visitorData"] = vd
+        }
+        var ctx: [String: Any] = ["client": clientDict]
+        let pageId = selectedPageId
+        if !pageId.isEmpty {
+            ctx["user"] = ["onBehalfOfUser": pageId]
+        }
+        return ctx
+    }
+
+    nonisolated private func getVisitorData() async -> String {
+        lock.lock()
+        let existing = cachedVisitorData
+        lock.unlock()
+        if !existing.isEmpty { return existing }
+
+        if let url = URL(string: "https://music.youtube.com/sw.js_data") {
+            var req = URLRequest(url: url)
+            req.setValue(Self.safariUserAgent, forHTTPHeaderField: "User-Agent")
+            if let (data, resp) = try? await session.data(for: req),
+               (resp as? HTTPURLResponse)?.statusCode == 200,
+               let text = String(data: data, encoding: .utf8),
+               let regex = try? NSRegularExpression(pattern: #"(Cgt[A-Za-z0-9_=-]{20,})"#),
+               let match = regex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)),
+               let range = Range(match.range(at: 1), in: text) {
+                let vd = String(text[range])
+                lock.lock()
+                cachedVisitorData = vd
+                lock.unlock()
+                AppDiagnosticsLog.shared.log("Visitor", "Fetched visitorData from sw.js_data (\(vd.count) chars)")
+                return vd
+            }
+        }
+
+        if let json = try? await postJSON(
+            endpoint: "visitor_id",
+            body: ["context": ["client": ["clientName": "WEB_REMIX", "clientVersion": Self.webRemixVersion, "hl": "en", "gl": "IN"]]],
+            signedIn: false
+        ), let vd = ((json["responseContext"] as? [String: Any])?["visitorData"] as? String), !vd.isEmpty {
+            lock.lock()
+            cachedVisitorData = vd
+            lock.unlock()
+            AppDiagnosticsLog.shared.log("Visitor", "Fetched visitorData from visitor_id")
+            return vd
+        }
+        return ""
     }
 
     // MARK: Thumbnail Upgrader
@@ -542,26 +654,142 @@ nonisolated final class YouTubeMusicAPI: @unchecked Sendable {
         }
     }
 
-    // MARK: - User Library
+    // MARK: - Brand Accounts Picker
+
+    nonisolated func fetchBrandAccounts() async -> [KanyonAccountItem] {
+        guard isLoggedIn else { return [] }
+        do {
+            let json = try await postJSON(endpoint: "account/accounts_list", body: ["context": webRemixContext()])
+            var accounts: [KanyonAccountItem] = []
+
+            func walk(_ node: Any) {
+                if let dict = node as? [String: Any] {
+                    if let r = dict["accountItemRenderer"] as? [String: Any] {
+                        let name = Self.extractText(r["accountName"])
+                        let handle = Self.extractText(r["channelHandle"])
+                        let subs = Self.extractText(r["accountByline"])
+                        let avatar = Self.bestThumb(from: r["accountPhoto"] as? [String: Any], size: 544)
+                        let isSelected = r["isSelected"] as? Bool ?? false
+
+                        var pageId = ""
+                        var authUser = 0
+                        if let tokens = r["serviceEndpoint"] as? [String: Any],
+                           let selectAction = tokens["selectActiveIdentityEndpoint"] as? [String: Any],
+                           let supported = selectAction["supportedTokens"] as? [[String: Any]] {
+                            for tok in supported {
+                                if let pTok = tok["pageIdToken"] as? [String: Any],
+                                   let pid = pTok["pageId"] as? String {
+                                    pageId = pid
+                                } else if let dTok = tok["datasyncIdToken"] as? [String: Any],
+                                          let dId = dTok["datasyncIdToken"] as? String,
+                                          pageId.isEmpty {
+                                    let parts = dId.split(separator: "|")
+                                    if parts.count >= 2 && parts[0].hasPrefix("1") {
+                                        pageId = String(parts[0])
+                                    }
+                                } else if let aTok = tok["offlineCacheKeyToken"] as? [String: Any],
+                                          let idx = aTok["clientCacheKey"] as? Int {
+                                    authUser = idx
+                                }
+                            }
+                        }
+
+                        if !name.isEmpty {
+                            accounts.append(KanyonAccountItem(
+                                id: pageId,
+                                name: name,
+                                handle: handle,
+                                subscriberText: subs,
+                                avatarUrl: avatar,
+                                isSelected: isSelected || (!pageId.isEmpty && pageId == selectedPageId),
+                                authUserIndex: authUser
+                            ))
+                        }
+                        return
+                    }
+                    for v in dict.values { walk(v) }
+                } else if let arr = node as? [Any] {
+                    for v in arr { walk(v) }
+                }
+            }
+            walk(json)
+            AppDiagnosticsLog.shared.log("Accounts", "Found \(accounts.count) brand/channel accounts")
+            return accounts
+        } catch {
+            AppDiagnosticsLog.shared.log("Accounts", "fetchBrandAccounts failed: \(error.localizedDescription)")
+            return []
+        }
+    }
+
+    // MARK: - User Library (Live Source of Truth)
 
     nonisolated func fetchUserLibrary() async -> YTUserLibrary {
         guard isLoggedIn else { return YTUserLibrary(likedSongs: [], playlists: [], artists: []) }
 
-        async let likedTask = browseSilent("FEmusic_liked_videos")
+        async let likedTask = fetchAllLikedSongs()
         async let playlistsTask = browseSilent("FEmusic_liked_playlists")
         async let artistsTask = browseSilent("FEmusic_library_corpus_track_artists")
 
-        let (likedJson, playlistsJson, artistsJson) = await (likedTask, playlistsTask, artistsTask)
+        let (likedSongs, playlistsJson, artistsJson) = await (likedTask, playlistsTask, artistsTask)
 
-        let likedSongs = Self.extractShelfItems(from: likedJson).compactMap { Self.parseListRowTrack($0, forceVideo: false) }.map { item in
-            var copy = item
-            copy.isLiked = true
-            return copy
+        let playlists = Self.extractShelfItems(from: playlistsJson)
+            .compactMap { Self.parseTwoRowPlaylist($0, isAlbum: false, fallbackAuthor: "You") }
+            .filter { $0.id != "VLLM" && $0.id != "LM" }
+
+        var artists = Self.extractShelfItems(from: artistsJson).compactMap { Self.parseArtistItem($0) }
+        if artists.isEmpty, let fallbackJson = await browseSilent("FEmusic_library_corpus_artists") {
+            artists = Self.extractShelfItems(from: fallbackJson).compactMap { Self.parseArtistItem($0) }
         }
-        let playlists = Self.extractShelfItems(from: playlistsJson).compactMap { Self.parseTwoRowPlaylist($0, isAlbum: false, fallbackAuthor: "You") }
-        let artists = Self.extractShelfItems(from: artistsJson).compactMap { Self.parseArtistItem($0) }
 
+        AppDiagnosticsLog.shared.log("Library", "Synced liked=\(likedSongs.count) playlists=\(playlists.count) artists=\(artists.count)")
         return YTUserLibrary(likedSongs: likedSongs, playlists: playlists, artists: artists)
+    }
+
+    nonisolated private func fetchAllLikedSongs() async -> [KanyonTrackItem] {
+        var tracks: [KanyonTrackItem] = []
+        var continuation: String?
+        var pages = 0
+
+        repeat {
+            var body: [String: Any] = ["context": webRemixContext()]
+            var qItems: [URLQueryItem] = []
+            if let cont = continuation, !cont.isEmpty {
+                qItems = [
+                    URLQueryItem(name: "ctoken", value: cont),
+                    URLQueryItem(name: "continuation", value: cont),
+                    URLQueryItem(name: "type", value: "next"),
+                ]
+            } else {
+                body["browseId"] = "VLLM"
+            }
+
+            guard let json = try? await postJSON(endpoint: "browse", body: body, queryItems: qItems) else { break }
+
+            let shelf: [String: Any]?
+            if let contObj = (json["continuationContents"] as? [String: Any])?["musicPlaylistShelfContinuation"] as? [String: Any] {
+                shelf = contObj
+            } else {
+                shelf = findDict(in: json, key: "musicPlaylistShelfRenderer")
+            }
+
+            let rows = shelf?["contents"] as? [[String: Any]] ?? Self.extractShelfItems(from: json)
+            for row in rows {
+                if var t = Self.parseListRowTrack(row, forceVideo: false) {
+                    t.isLiked = true
+                    tracks.append(t)
+                }
+            }
+
+            if let conts = shelf?["continuations"] as? [[String: Any]],
+               let next = (conts.first?["nextContinuationData"] as? [String: Any])?["continuation"] as? String {
+                continuation = next
+            } else {
+                continuation = nil
+            }
+            pages += 1
+        } while continuation != nil && pages < 6
+
+        return tracks
     }
 
     nonisolated private func browseSilent(_ browseId: String) async -> [String: Any]? {
@@ -630,13 +858,62 @@ nonisolated final class YouTubeMusicAPI: @unchecked Sendable {
         }
     }
 
-    // MARK: - Fast Native Stream Resolution (/youtubei/v1/player)
+    // MARK: - Verified Native Stream Resolution (youtubei.googleapis.com/player + live probe)
 
     nonisolated func resolveStreamCandidates(videoId: String) async -> [YTStreamResult] {
-        var candidates: [YTStreamResult] = []
+        let visitor = await getVisitorData()
+        var rawCandidates: [YTStreamResult] = []
         var historyUrl: URL?
 
-        // Candidate #1: ANDROID_VR 1.65.10 (no Cookie to avoid PO-token gating, matching UA only to googlevideo.com)
+        // 1. IOS client (X-YouTube-Client-Name: 5) — native Apple HLS (.m3u8) first, direct mp4 backup
+        let iosContext: [String: Any] = [
+            "client": [
+                "clientName": "IOS",
+                "clientVersion": Self.iosClientVersion,
+                "deviceMake": "Apple",
+                "deviceModel": "iPhone16,2",
+                "osName": "iPhone",
+                "osVersion": "17.5.1.21F90",
+                "hl": "en",
+                "gl": "IN",
+                "visitorData": visitor,
+            ]
+        ]
+        var iosDirectBackup: YTStreamResult?
+        var iosProgressiveBackup: YTStreamResult?
+        if let iosJson = await fetchPlayerJSON(
+            videoId: videoId,
+            clientName: "IOS",
+            xClientName: "5",
+            xClientVersion: Self.iosClientVersion,
+            context: iosContext,
+            ua: Self.iosUserAgent,
+            visitorData: visitor,
+            apiKey: Self.iosApiKey
+        ) {
+            let status = ((iosJson["playabilityStatus"] as? [String: Any])?["status"] as? String) ?? "UNKNOWN"
+            let lenSec = Int(((iosJson["videoDetails"] as? [String: Any])?["lengthSeconds"] as? String) ?? "") ?? 0
+            AppDiagnosticsLog.shared.log("Stream", "IOS playability=\(status) len=\(lenSec)s")
+
+            if let streaming = iosJson["streamingData"] as? [String: Any] {
+                if let hlsStr = streaming["hlsManifestUrl"] as? String, let hlsUrl = URL(string: hlsStr) {
+                    rawCandidates.append(YTStreamResult(
+                        url: hlsUrl,
+                        headers: ["User-Agent": Self.iosUserAgent],
+                        durationSeconds: lenSec,
+                        clientUsed: "IOS_HLS"
+                    ))
+                }
+                iosDirectBackup = pickBestAudioFormat(from: streaming, lengthSeconds: lenSec, userAgent: Self.iosUserAgent, clientName: "IOS_DIRECT")
+                iosProgressiveBackup = pickProgressiveItag18(from: streaming, lengthSeconds: lenSec, userAgent: Self.iosUserAgent, clientName: "IOS_ITAG18")
+            }
+            if historyUrl == nil,
+               let pbStr = (((iosJson["playbackTracking"] as? [String: Any])?["videostatsPlaybackUrl"] as? [String: Any])?["baseUrl"] as? String) {
+                historyUrl = URL(string: pbStr)
+            }
+        }
+
+        // 2. ANDROID_VR (X-YouTube-Client-Name: 28, no Cookie) — direct audio/mp4 (itag 141/140)
         let vrContext: [String: Any] = [
             "client": [
                 "clientName": "ANDROID_VR",
@@ -648,13 +925,29 @@ nonisolated final class YouTubeMusicAPI: @unchecked Sendable {
                 "androidSdkVersion": 32,
                 "hl": "en",
                 "gl": "IN",
+                "visitorData": visitor,
             ]
         ]
-        if let vrJson = await fetchPlayerJSON(videoId: videoId, clientName: "ANDROID_VR", context: vrContext, ua: Self.androidVrUserAgent, signedIn: false) {
+        var vrProgressiveBackup: YTStreamResult?
+        if let vrJson = await fetchPlayerJSON(
+            videoId: videoId,
+            clientName: "ANDROID_VR",
+            xClientName: "28",
+            xClientVersion: Self.androidVrVersion,
+            context: vrContext,
+            ua: Self.androidVrUserAgent,
+            visitorData: visitor,
+            apiKey: nil
+        ) {
+            let status = ((vrJson["playabilityStatus"] as? [String: Any])?["status"] as? String) ?? "UNKNOWN"
             let lenSec = Int(((vrJson["videoDetails"] as? [String: Any])?["lengthSeconds"] as? String) ?? "") ?? 0
-            if let streaming = vrJson["streamingData"] as? [String: Any],
-               let best = pickBestAudioFormat(from: streaming, lengthSeconds: lenSec, userAgent: Self.androidVrUserAgent, clientName: "ANDROID_VR") {
-                candidates.append(best)
+            AppDiagnosticsLog.shared.log("Stream", "ANDROID_VR playability=\(status) len=\(lenSec)s")
+
+            if let streaming = vrJson["streamingData"] as? [String: Any] {
+                if let best = pickBestAudioFormat(from: streaming, lengthSeconds: lenSec, userAgent: Self.androidVrUserAgent, clientName: "ANDROID_VR") {
+                    rawCandidates.append(best)
+                }
+                vrProgressiveBackup = pickProgressiveItag18(from: streaming, lengthSeconds: lenSec, userAgent: Self.androidVrUserAgent, clientName: "ANDROID_VR_ITAG18")
             }
             if historyUrl == nil,
                let pbStr = (((vrJson["playbackTracking"] as? [String: Any])?["videostatsPlaybackUrl"] as? [String: Any])?["baseUrl"] as? String) {
@@ -662,63 +955,54 @@ nonisolated final class YouTubeMusicAPI: @unchecked Sendable {
             }
         }
 
-        // Candidate #2: IOS hlsManifestUrl (plus keep direct IOS audio/mp4 as backup)
-        let iosContext: [String: Any] = [
+        // 3. Direct IOS mp4 & progressive itag 18 fallbacks
+        if let iosDirectBackup { rawCandidates.append(iosDirectBackup) }
+        if let vrProgressiveBackup { rawCandidates.append(vrProgressiveBackup) }
+        if let iosProgressiveBackup { rawCandidates.append(iosProgressiveBackup) }
+
+        // 4. MWEB HLS fallback (X-YouTube-Client-Name: 2)
+        let mwebContext: [String: Any] = [
             "client": [
-                "clientName": "IOS",
-                "clientVersion": Self.iosClientVersion,
-                "deviceMake": "Apple",
-                "deviceModel": "iPhone16,2",
-                "osName": "iPhone",
-                "osVersion": "18.3.1.22D72",
+                "clientName": "MWEB",
+                "clientVersion": Self.mwebClientVersion,
                 "hl": "en",
                 "gl": "IN",
+                "visitorData": visitor,
             ]
         ]
-        var iosDirectBackup: YTStreamResult?
-        if let iosJson = await fetchPlayerJSON(videoId: videoId, clientName: "IOS", context: iosContext, ua: Self.iosUserAgent, signedIn: false) {
-            let lenSec = Int(((iosJson["videoDetails"] as? [String: Any])?["lengthSeconds"] as? String) ?? "") ?? 0
-            if let streaming = iosJson["streamingData"] as? [String: Any] {
-                if let hlsStr = streaming["hlsManifestUrl"] as? String, let hlsUrl = URL(string: hlsStr) {
-                    AppDiagnosticsLog.shared.log("Stream", "Queued IOS_HLS for \(videoId) (dur=\(lenSec)s)")
-                    candidates.append(YTStreamResult(
-                        url: hlsUrl,
-                        headers: ["User-Agent": Self.iosUserAgent],
-                        durationSeconds: lenSec,
-                        clientUsed: "IOS_HLS"
-                    ))
-                }
-                iosDirectBackup = pickBestAudioFormat(from: streaming, lengthSeconds: lenSec, userAgent: Self.iosUserAgent, clientName: "IOS_DIRECT")
-            }
-            if historyUrl == nil,
-               let pbStr = (((iosJson["playbackTracking"] as? [String: Any])?["videostatsPlaybackUrl"] as? [String: Any])?["baseUrl"] as? String) {
-                historyUrl = URL(string: pbStr)
-            }
-        }
-
-        // Candidate #3: TVHTML5_SIMPLY_EMBEDDED_PLAYER (no Cookie)
-        let tvContext: [String: Any] = [
-            "client": [
-                "clientName": "TVHTML5_SIMPLY_EMBEDDED_PLAYER",
-                "clientVersion": Self.tvEmbedVersion,
-                "hl": "en",
-                "gl": "IN",
-            ],
-            "thirdParty": [
-                "embedUrl": "https://www.youtube.com/",
-            ],
-        ]
-        if let tvJson = await fetchPlayerJSON(videoId: videoId, clientName: "TVHTML5_EMBED", context: tvContext, ua: Self.tvEmbedUserAgent, signedIn: false) {
-            let lenSec = Int(((tvJson["videoDetails"] as? [String: Any])?["lengthSeconds"] as? String) ?? "") ?? 0
-            if let streaming = tvJson["streamingData"] as? [String: Any],
-               let tvBest = pickBestAudioFormat(from: streaming, lengthSeconds: lenSec, userAgent: Self.tvEmbedUserAgent, clientName: "TVHTML5_EMBED") {
-                candidates.append(tvBest)
+        if let mwebJson = await fetchPlayerJSON(
+            videoId: videoId,
+            clientName: "MWEB",
+            xClientName: "2",
+            xClientVersion: Self.mwebClientVersion,
+            context: mwebContext,
+            ua: Self.mwebUserAgent,
+            visitorData: visitor,
+            apiKey: nil
+        ) {
+            let status = ((mwebJson["playabilityStatus"] as? [String: Any])?["status"] as? String) ?? "UNKNOWN"
+            let lenSec = Int(((mwebJson["videoDetails"] as? [String: Any])?["lengthSeconds"] as? String) ?? "") ?? 0
+            AppDiagnosticsLog.shared.log("Stream", "MWEB playability=\(status) len=\(lenSec)s")
+            if let streaming = mwebJson["streamingData"] as? [String: Any],
+               let hlsStr = streaming["hlsManifestUrl"] as? String,
+               let hlsUrl = URL(string: hlsStr) {
+                rawCandidates.append(YTStreamResult(
+                    url: hlsUrl,
+                    headers: ["User-Agent": Self.mwebUserAgent],
+                    durationSeconds: lenSec,
+                    clientUsed: "MWEB_HLS"
+                ))
             }
         }
 
-        // Append direct IOS mp4 last as final backup if present.
-        if let iosDirectBackup {
-            candidates.append(iosDirectBackup)
+        // Live 3-second probe before returning so dead/403 URLs are skipped cleanly.
+        var verified: [YTStreamResult] = []
+        for candidate in rawCandidates {
+            if await probeCandidate(candidate) {
+                verified.append(candidate)
+                // Keep first verified HLS/mp4 plus up to 1 fallback to keep startup fast.
+                if verified.count >= 2 { break }
+            }
         }
 
         if let pbUrl = historyUrl {
@@ -727,17 +1011,32 @@ nonisolated final class YouTubeMusicAPI: @unchecked Sendable {
             }
         }
 
-        AppDiagnosticsLog.shared.log("Stream", "Total candidates for \(videoId): \(candidates.map(\.clientUsed).joined(separator: ", "))")
-        return candidates
+        AppDiagnosticsLog.shared.log("Stream", "Verified candidates for \(videoId): \(verified.map(\.clientUsed).joined(separator: ", ")) (raw=\(rawCandidates.count))")
+        return verified.isEmpty ? rawCandidates : verified
     }
 
     nonisolated private func fetchPlayerJSON(
         videoId: String,
         clientName: String,
+        xClientName: String,
+        xClientVersion: String,
         context: [String: Any],
         ua: String,
-        signedIn: Bool
+        visitorData: String,
+        apiKey: String?
     ) async -> [String: Any]? {
+        var extra: [String: String] = [
+            "X-YouTube-Client-Name": xClientName,
+            "X-YouTube-Client-Version": xClientVersion,
+        ]
+        if !visitorData.isEmpty {
+            extra["X-Goog-Visitor-Id"] = visitorData
+        }
+        var qItems = [URLQueryItem(name: "prettyPrint", value: "false")]
+        if let apiKey, !apiKey.isEmpty {
+            qItems.append(URLQueryItem(name: "key", value: apiKey))
+        }
+
         let start = Date()
         do {
             let json = try await postJSON(
@@ -748,8 +1047,11 @@ nonisolated final class YouTubeMusicAPI: @unchecked Sendable {
                     "contentCheckOk": true,
                     "racyCheckOk": true,
                 ],
-                signedIn: signedIn,
-                userAgent: ua
+                queryItems: qItems,
+                signedIn: false,
+                userAgent: ua,
+                baseURL: "https://youtubei.googleapis.com/youtubei/v1",
+                extraHeaders: extra
             )
             let ms = Int(Date().timeIntervalSince(start) * 1000)
             AppDiagnosticsLog.shared.log("Stream", "player OK \(clientName) for \(videoId) (\(ms)ms)")
@@ -761,28 +1063,74 @@ nonisolated final class YouTubeMusicAPI: @unchecked Sendable {
         }
     }
 
+    nonisolated private func probeCandidate(_ candidate: YTStreamResult) async -> Bool {
+        let isHLS = candidate.clientUsed.contains("HLS") || candidate.url.absoluteString.contains(".m3u8")
+        var req = URLRequest(url: candidate.url, timeoutInterval: 3.0)
+        req.httpMethod = "GET"
+        if let ua = candidate.headers["User-Agent"] {
+            req.setValue(ua, forHTTPHeaderField: "User-Agent")
+        }
+        if !isHLS {
+            req.setValue("bytes=0-1023", forHTTPHeaderField: "Range")
+        }
+
+        do {
+            let (data, resp) = try await session.data(for: req)
+            let status = (resp as? HTTPURLResponse)?.statusCode ?? -1
+            let contentType = ((resp as? HTTPURLResponse)?.value(forHTTPHeaderField: "Content-Type") ?? "").lowercased()
+            guard status == 200 || status == 206 else {
+                AppDiagnosticsLog.shared.log("Probe", "REJECT \(candidate.clientUsed) HTTP \(status)")
+                return false
+            }
+            if isHLS {
+                let text = String(data: data.prefix(256), encoding: .utf8) ?? ""
+                let ok = text.contains("#EXTM3U") || contentType.contains("mpegurl")
+                AppDiagnosticsLog.shared.log("Probe", "\(ok ? "PASS" : "REJECT") \(candidate.clientUsed) HTTP \(status) ct=\(contentType)")
+                return ok
+            } else {
+                let ok = !data.isEmpty && (contentType.contains("audio/mp4") || contentType.contains("video/mp4") || contentType.contains("octet-stream"))
+                AppDiagnosticsLog.shared.log("Probe", "\(ok ? "PASS" : "REJECT") \(candidate.clientUsed) HTTP \(status) ct=\(contentType) bytes=\(data.count)")
+                return ok
+            }
+        } catch {
+            AppDiagnosticsLog.shared.log("Probe", "REJECT \(candidate.clientUsed) ERR: \(error.localizedDescription)")
+            return false
+        }
+    }
+
+    nonisolated private func pickProgressiveItag18(from streaming: [String: Any], lengthSeconds: Int, userAgent: String, clientName: String) -> YTStreamResult? {
+        let muxed = streaming["formats"] as? [[String: Any]] ?? []
+        guard let fmt = muxed.first(where: { ($0["itag"] as? Int) == 18 && !($0["url"] as? String ?? "").isEmpty }),
+              let urlStr = fmt["url"] as? String,
+              let url = URL(string: urlStr) else {
+            return nil
+        }
+        let approxMs = Int((fmt["approxDurationMs"] as? String) ?? "") ?? 0
+        let duration = lengthSeconds > 0 ? lengthSeconds : (approxMs / 1000)
+        return YTStreamResult(url: url, headers: ["User-Agent": userAgent], durationSeconds: duration, clientUsed: clientName)
+    }
+
     nonisolated private func pickBestAudioFormat(from streaming: [String: Any], lengthSeconds: Int, userAgent: String, clientName: String) -> YTStreamResult? {
         let adaptive = streaming["adaptiveFormats"] as? [[String: Any]] ?? []
         let muxed = streaming["formats"] as? [[String: Any]] ?? []
         let all = adaptive + muxed
 
-        // Prioritize direct audio/mp4 (itag 141, 140 — hardware AAC decode on iPhone 7 Plus).
+        // Strictly audio/mp4 (itag 141, 140) — NEVER WebM/Opus (iOS AVPlayer cannot decode WebM).
         var bestFormat: [String: Any]?
         var bestScore = -1
 
         for fmt in all {
             guard let urlStr = fmt["url"] as? String, !urlStr.isEmpty else { continue }
             let mime = (fmt["mimeType"] as? String ?? "").lowercased()
+            if mime.contains("webm") || mime.contains("opus") { continue }
             let itag = fmt["itag"] as? Int ?? 0
             let bitrate = fmt["bitrate"] as? Int ?? 0
             let isMp4Audio = mime.hasPrefix("audio/mp4") || itag == 140 || itag == 141
-            let isMuxedMp4 = mime.hasPrefix("video/mp4") && (itag == 18 || itag == 22)
 
             let score: Int
             if itag == 141 { score = 1_000_000 + bitrate }
             else if itag == 140 { score = 900_000 + bitrate }
             else if isMp4Audio { score = 800_000 + bitrate }
-            else if isMuxedMp4 { score = 100_000 + bitrate }
             else { continue }
 
             if score > bestScore {
@@ -799,10 +1147,7 @@ nonisolated final class YouTubeMusicAPI: @unchecked Sendable {
 
         let approxMs = Int((chosen["approxDurationMs"] as? String) ?? "") ?? 0
         let duration = lengthSeconds > 0 ? lengthSeconds : (approxMs / 1000)
-
-        // Send ONLY the matching client User-Agent to googlevideo.com (no Cookie, Referer, or Origin).
-        let headers = ["User-Agent": userAgent]
-        return YTStreamResult(url: url, headers: headers, durationSeconds: duration, clientUsed: clientName)
+        return YTStreamResult(url: url, headers: ["User-Agent": userAgent], durationSeconds: duration, clientUsed: clientName)
     }
 
     nonisolated private func pingHistory(url: URL) async {

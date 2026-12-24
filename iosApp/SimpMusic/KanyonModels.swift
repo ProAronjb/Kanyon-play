@@ -283,6 +283,9 @@ final class AppState: ObservableObject {
     @Published var authChecked = false
     @Published var isYouTubeLoggedIn = false
     @Published var account: KanyonAccountInfo?
+    @Published var brandAccounts: [KanyonAccountItem] = []
+    @Published var showAccountPicker = false
+    @Published var isSyncingLibrary = false
 
     @Published var homeSections: [KanyonHomeSection] = []
     @Published var homeContinuation: String?
@@ -420,9 +423,7 @@ final class AppState: ObservableObject {
         self.isYouTubeLoggedIn = logged
         self.authChecked = true
         if logged {
-            loadAccountProfile()
-            loadHome()
-            loadLibrary()
+            syncAllFromYouTubeMusic()
         }
     }
 
@@ -430,9 +431,70 @@ final class AppState: ObservableObject {
         YouTubeMusicAPI.shared.saveCookie(cookie)
         self.isYouTubeLoggedIn = true
         self.authChecked = true
-        loadAccountProfile()
-        loadHome()
-        loadLibrary()
+        Task { [weak self] in
+            let accounts = await YouTubeMusicAPI.shared.fetchBrandAccounts()
+            guard let self else { return }
+            self.brandAccounts = accounts
+            if accounts.count >= 2 {
+                self.showAccountPicker = true
+            } else {
+                if let only = accounts.first {
+                    YouTubeMusicAPI.shared.saveSelectedPageId(only.id)
+                }
+                self.syncAllFromYouTubeMusic()
+            }
+        }
+    }
+
+    func openAccountPicker() {
+        showProfileDrawer = false
+        showSettings = false
+        Task { [weak self] in
+            let accounts = await YouTubeMusicAPI.shared.fetchBrandAccounts()
+            guard let self else { return }
+            self.brandAccounts = accounts
+            self.showAccountPicker = true
+        }
+    }
+
+    func switchAccount(to selected: KanyonAccountItem) {
+        showAccountPicker = false
+        YouTubeMusicAPI.shared.saveSelectedPageId(selected.id)
+        // Clear in-memory views so YouTube Music is the single source of truth.
+        account = KanyonAccountInfo(name: selected.name, email: selected.handle, avatarUrl: selected.avatarUrl)
+        homeSections = []
+        homeContinuation = nil
+        moodChips = []
+        likedSongs = []
+        userPlaylists = []
+        followedArtists = []
+        activeArtistId = nil
+        activePlaylist = nil
+        syncAllFromYouTubeMusic()
+    }
+
+    func syncAllFromYouTubeMusic() {
+        isSyncingLibrary = true
+        isLoadingHome = true
+        isLoadingLibrary = true
+        Task { [weak self] in
+            async let profileTask = YouTubeMusicAPI.shared.fetchAccountProfile()
+            async let homeTask = YouTubeMusicAPI.shared.fetchHome()
+            async let libTask = YouTubeMusicAPI.shared.fetchUserLibrary()
+            let (profile, page, lib) = await (profileTask, homeTask, libTask)
+            guard let self else { return }
+            if let profile { self.account = profile }
+            self.homeSections = page.sections
+            self.homeContinuation = page.continuation
+            if !page.moodChips.isEmpty { self.moodChips = page.moodChips }
+            self.homeError = page.sections.isEmpty ? "Could not load home feed. Check your connection and retry." : nil
+            self.likedSongs = lib.likedSongs
+            self.userPlaylists = lib.playlists
+            self.followedArtists = lib.artists
+            self.isLoadingHome = false
+            self.isLoadingLibrary = false
+            self.isSyncingLibrary = false
+        }
     }
 
     func logout() {
@@ -443,6 +505,9 @@ final class AppState: ObservableObject {
         YouTubeMusicAPI.shared.clearCookie()
         isYouTubeLoggedIn = false
         account = nil
+        brandAccounts = []
+        showAccountPicker = false
+        isSyncingLibrary = false
         homeSections = []
         moodChips = []
         likedSongs = []
@@ -689,7 +754,8 @@ final class AppState: ObservableObject {
 
         let asset = AVURLAsset(url: stream.url, options: ["AVURLAssetHTTPHeaderFieldsKey": stream.headers])
         let item = AVPlayerItem(asset: asset)
-        item.preferredForwardBufferDuration = 2.0
+        // Tuned for 1-2 Mbps mobile data with brief drops: buffer smoothly without failing.
+        item.preferredForwardBufferDuration = 5.0
         item.canUseNetworkResourcesForLiveStreamingWhilePaused = true
 
         let expectedSec = stream.durationSeconds > 0 ? stream.durationSeconds : track.durationSeconds
@@ -751,10 +817,10 @@ final class AppState: ObservableObject {
 
         if self.player == nil {
             let p = AVPlayer(playerItem: item)
-            p.automaticallyWaitsToMinimizeStalling = false
+            p.automaticallyWaitsToMinimizeStalling = true
             self.player = p
         } else {
-            self.player?.automaticallyWaitsToMinimizeStalling = false
+            self.player?.automaticallyWaitsToMinimizeStalling = true
             self.player?.replaceCurrentItem(with: item)
         }
 

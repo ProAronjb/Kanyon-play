@@ -203,3 +203,91 @@ private struct YouTubeWebViewRepresentable: UIViewRepresentable {
         }
     }
 }
+
+struct BrandAccountPickerSheet: View {
+    let accounts: [KanyonAccountItem]
+    let onSelect: (KanyonAccountItem) -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationView {
+            ZStack {
+                Color(red: 0x12 / 255.0, green: 0x12 / 255.0, blue: 0x12 / 255.0).ignoresSafeArea()
+
+                if accounts.isEmpty {
+                    VStack(spacing: 12) {
+                        ProgressView().tint(Color(red: 0x1E / 255.0, green: 0xD7 / 255.0, blue: 0x60 / 255.0))
+                        Text("Loading accounts...")
+                            .font(.subheadline)
+                            .foregroundColor(Color(white: 0.7))
+                    }
+                } else {
+                    ScrollView {
+                        VStack(spacing: 10) {
+                            Text("Choose your YouTube Music account")
+                                .font(.title3.bold())
+                                .foregroundColor(.white)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.horizontal, 16)
+                                .padding(.top, 8)
+                                .padding(.bottom, 4)
+
+                            ForEach(accounts) { account in
+                                Button {
+                                    onSelect(account)
+                                    dismiss()
+                                } label: {
+                                    HStack(spacing: 14) {
+                                        CachedAsyncImage(urlString: account.avatarUrl, contentMode: .fill, placeholderIcon: "person.fill")
+                                            .frame(width: 52, height: 52)
+                                            .clipShape(Circle())
+
+                                        VStack(alignment: .leading, spacing: 3) {
+                                            Text(account.name)
+                                                .font(.headline)
+                                                .foregroundColor(.white)
+                                                .lineLimit(1)
+                                            if !account.handle.isEmpty {
+                                                Text(account.handle)
+                                                    .font(.caption)
+                                                    .foregroundColor(Color(white: 0.72))
+                                                    .lineLimit(1)
+                                            }
+                                            if !account.subscriberText.isEmpty {
+                                                Text(account.subscriberText)
+                                                    .font(.caption2)
+                                                    .foregroundColor(Color(white: 0.58))
+                                                    .lineLimit(1)
+                                            }
+                                        }
+                                        Spacer()
+                                        if account.isSelected {
+                                            Image(systemName: "checkmark.circle.fill")
+                                                .font(.title3)
+                                                .foregroundColor(Color(red: 0x1E / 255.0, green: 0xD7 / 255.0, blue: 0x60 / 255.0))
+                                        }
+                                    }
+                                    .padding(12)
+                                    .background(Color(red: 0x24 / 255.0, green: 0x24 / 255.0, blue: 0x24 / 255.0))
+                                    .cornerRadius(12)
+                                    .padding(.horizontal, 16)
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                        .padding(.bottom, 24)
+                    }
+                }
+            }
+            .navigationTitle("Accounts")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    Button("Close") { dismiss() }
+                }
+            }
+        }
+        .navigationViewStyle(.stack)
+        .preferredColorScheme(.dark)
+    }
+}

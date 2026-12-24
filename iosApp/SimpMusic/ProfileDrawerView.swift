@@ -48,6 +48,9 @@ struct ProfileDrawerView: View {
                             onClose()
                             state.openLikedSongs()
                         }
+                        drawerRow(icon: "person.2", title: "Switch account") {
+                            state.openAccountPicker()
+                        }
                         drawerRow(icon: "gearshape", title: "Settings and privacy") {
                             onClose()
                             state.showSettings = true
